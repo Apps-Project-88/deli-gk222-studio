@@ -2,7 +2,7 @@
 
 A fast, zero-driver, cross-platform English overhead document scanner built for the **Deli GK222** (UVC USB document camera) — usable directly in Chrome/Edge on **Windows & macOS**, installable as a **1-click offline Desktop App (PWA)**, or downloadable as a **portable Offline ZIP**.
 
-**Live Free Website:** https://apps-project-88.github.io/deli-gk222-studio/
+**Live Free Website:** https://www.docscanner.labbwork.com/
 
 ## Key Features
 - **Zero Chinese Drivers (Windows & Mac):** Connects directly to `GK222(0.0.4)` over standard USB UVC up to full `3264×2448` (8MP).

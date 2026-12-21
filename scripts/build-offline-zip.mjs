@@ -79,7 +79,7 @@ if command -v python3 >/dev/null 2>&1; then
 elif command -v python >/dev/null 2>&1; then
   cd "./app" && python -m SimpleHTTPServer $PORT
 else
-  echo "Python 3 not found. Please open in Chrome via https://apps-project-88.github.io/deli-gk222-studio/"
+  echo "Python 3 not found. Please open in Chrome via https://www.docscanner.labbwork.com/"
   read -p "Press Enter to exit..."
 fi
 `;
@@ -104,7 +104,7 @@ RECOMMENDED BROWSER:
 Google Chrome or Microsoft Edge (enables automatic Category subfolder saving).
 
 ONLINE WEBSITE & 1-CLICK INSTALL:
-https://apps-project-88.github.io/deli-gk222-studio/
+https://www.docscanner.labbwork.com/
 `;
 
 zip.file('Start-Windows.bat', START_WINDOWS_BAT.replace(/\r?\n/g, '\r\n'));
