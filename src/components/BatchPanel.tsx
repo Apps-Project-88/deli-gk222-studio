@@ -9,6 +9,7 @@ import {
   Crop,
   MoreVertical,
   Loader2,
+  PenTool,
 } from 'lucide-react';
 import type { Category, ScannedPage } from '../types';
 import { getStrings, type Lang } from '../lib/i18n';
@@ -34,6 +35,7 @@ interface BatchPanelProps {
   onTriggerAiName: () => void;
   onAcceptAiCategory: (catName: string) => void;
   onMovePageOrder: (index: number, dir: -1 | 1) => void;
+  onEditPage: (pageId: string) => void;
   onCropPage: (pageId: string) => void;
   onPageContextMenu: (e: React.MouseEvent, pageId: string) => void;
   onSaveBatch: () => void;
@@ -60,6 +62,7 @@ export function BatchPanel({
   onTriggerAiName,
   onAcceptAiCategory,
   onMovePageOrder,
+  onEditPage,
   onCropPage,
   onPageContextMenu,
   onSaveBatch,
@@ -203,8 +206,10 @@ export function BatchPanel({
             {pages.map((p, idx) => (
               <div
                 key={p.id}
+                onDoubleClick={() => onEditPage(p.id)}
                 onContextMenu={(e) => onPageContextMenu(e, p.id)}
-                className="group relative bg-white rounded-xl border border-[#E4E6E8] overflow-hidden shadow-2xs hover:border-[#14171A]/40 transition-all"
+                title={t.doubleClickHint}
+                className="group relative bg-white rounded-xl border border-[#E4E6E8] overflow-hidden shadow-2xs hover:border-[#14171A]/40 transition-all cursor-zoom-in"
               >
                 <div className="aspect-[3/4] bg-[#EFEFEF] flex items-center justify-center overflow-hidden p-1">
                   <img
@@ -226,7 +231,18 @@ export function BatchPanel({
                 </div>
 
                 {/* Hover Quick Actions with clear labels */}
-                <div className="absolute top-1.5 right-1.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div
+                  onDoubleClick={(e) => e.stopPropagation()}
+                  className="absolute top-1.5 right-1.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                  <button
+                    onClick={() => onEditPage(p.id)}
+                    title={t.doubleClickHint}
+                    className="h-6 px-1.5 rounded-md bg-[#D93829] text-white text-[10px] font-semibold flex items-center gap-1 hover:bg-[#B82C20] cursor-pointer shadow-xs"
+                  >
+                    <PenTool className="w-3 h-3" />
+                    <span>{t.editBtn}</span>
+                  </button>
                   {idx > 0 && (
                     <button
                       onClick={() => onMovePageOrder(idx, -1)}

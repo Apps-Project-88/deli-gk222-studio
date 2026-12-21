@@ -12,6 +12,7 @@ import {
   FileSearch,
   FolderInput,
   SlidersHorizontal,
+  PenTool,
 } from 'lucide-react';
 import type { Category, ContextMenuState, FilterMode, ScanMode } from '../types';
 import { getStrings, type Lang } from '../lib/i18n';
@@ -33,6 +34,7 @@ interface ContextMenuProps {
   onRotateCamera: () => void;
   onChangeScanMode: (mode: ScanMode) => void;
   // Page-specific actions
+  onEditPage: (pageId: string) => void;
   onMovePageToCategory: (pageId: string, catId: string) => void;
   onCropPage: (pageId: string) => void;
   onChangePageFilter: (pageId: string, filter: FilterMode) => void;
@@ -57,6 +59,7 @@ export function ContextMenu({
   onToggleContinuous,
   onRotateCamera,
   onChangeScanMode,
+  onEditPage,
   onMovePageToCategory,
   onCropPage,
   onChangePageFilter,
@@ -293,6 +296,17 @@ export function ContextMenu({
           <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] border-b border-[#EFEFEF] mb-1">
             {t.scannedPageActions}
           </div>
+
+          <button
+            onClick={() => {
+              onEditPage(menu.pageId);
+              onClose();
+            }}
+            className="w-full px-3 py-1.5 flex items-center gap-2 text-[#14171A] font-medium hover:bg-[#FFF5F4] cursor-pointer"
+          >
+            <PenTool className="w-3.5 h-3.5 text-[#D93829]" />
+            <span>{t.editPageMenu}</span>
+          </button>
 
           <button
             onClick={() => setShowMoveList((v) => !v)}

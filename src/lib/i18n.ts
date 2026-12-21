@@ -18,6 +18,12 @@ export interface Strings {
   rotateLabel: string;
   soundOn: string;
   soundMuted: string;
+  soundsTitle: string;
+  pageScanSound: string;
+  pdfDoneSound: string;
+  testSoundBtn: string;
+  customTimerLabel: string;
+  customTimerTip: string;
   cameraLabelBtn: string;
   ledOn: string;
   ledOff: string;
@@ -33,6 +39,26 @@ export interface Strings {
   clearBtn: string;
   copyOcrBtn: string;
   cropBtn: string;
+  editBtn: string;
+  editPageMenu: string;
+  doubleClickHint: string;
+  editorPan: string;
+  editorPen: string;
+  editorHighlight: string;
+  editorWhiteout: string;
+  editorRedact: string;
+  editorText: string;
+  editorPanTip: string;
+  editorPenTip: string;
+  editorHighlightTip: string;
+  editorWhiteoutTip: string;
+  editorRedactTip: string;
+  editorTextTip: string;
+  editorZoomIn: string;
+  editorZoomOut: string;
+  editorFit: string;
+  editorSaveBtn: string;
+  editorTextPlaceholder: string;
   menuBtn: string;
   rightClickToSwitch: string;
   demoInvoice: string;
@@ -242,6 +268,12 @@ const EN: Strings = {
   rotateLabel: 'Rotate',
   soundOn: 'Sound ON',
   soundMuted: 'Muted',
+  soundsTitle: 'Scan & Completion Sounds (22)',
+  pageScanSound: 'Page Scanned Sound',
+  pdfDoneSound: 'Scan Completed (PDF Saved)',
+  testSoundBtn: 'Test',
+  customTimerLabel: 'Custom Timer Interval (1–60s)',
+  customTimerTip: 'Set any custom interval in seconds (1–60s) between automatic scans.',
   cameraLabelBtn: 'Camera',
   ledOn: 'LED ON',
   ledOff: 'LED OFF',
@@ -257,6 +289,26 @@ const EN: Strings = {
   clearBtn: 'Clear',
   copyOcrBtn: 'Copy OCR',
   cropBtn: 'Crop',
+  editBtn: 'Edit',
+  editPageMenu: 'Edit / Zoom / Sketch / Erase',
+  doubleClickHint: 'Double-click to zoom, sketch or erase',
+  editorPan: 'Pan',
+  editorPen: 'Pen',
+  editorHighlight: 'Highlight',
+  editorWhiteout: 'Whiteout',
+  editorRedact: 'Redact Box',
+  editorText: 'Text',
+  editorPanTip: 'Drag around the zoomed-in page smoothly.',
+  editorPenTip: 'Freehand pen to sketch, circle, underline, or sign on the document.',
+  editorHighlightTip: 'Translucent marker to highlight important text without covering it.',
+  editorWhiteoutTip: 'Whiteout eraser brush: paint clean white over stains, fingers, or marks.',
+  editorRedactTip: 'Drag a solid black or white box to hide sensitive info (IC, account numbers).',
+  editorTextTip: 'Click anywhere on the page to type and stamp a clean text note.',
+  editorZoomIn: 'Zoom In (or scroll mouse wheel up)',
+  editorZoomOut: 'Zoom Out (or scroll mouse wheel down)',
+  editorFit: 'Reset Zoom to Fit Screen (100%)',
+  editorSaveBtn: 'Confirm & Save Edit',
+  editorTextPlaceholder: 'Type note & press Enter...',
   menuBtn: 'Menu',
   rightClickToSwitch: 'Right-Click to switch',
   demoInvoice: 'Invoice',
@@ -516,6 +568,12 @@ const BM: Strings = {
   rotateLabel: 'Rotate',
   soundOn: 'Sound ON',
   soundMuted: 'Mute',
+  soundsTitle: 'Bunyi Scan & Completed (22)',
+  pageScanSound: 'Bunyi Bila Page Scan',
+  pdfDoneSound: 'Bunyi Scan Completed (PDF Save)',
+  testSoundBtn: 'Test',
+  customTimerLabel: 'Custom Timer (1–60 saat)',
+  customTimerTip: 'Boleh set custom berapa saat (1–60s) antara setiap auto-scan.',
   cameraLabelBtn: 'Camera',
   ledOn: 'LED ON',
   ledOff: 'LED OFF',
@@ -531,6 +589,26 @@ const BM: Strings = {
   clearBtn: 'Clear',
   copyOcrBtn: 'Copy OCR',
   cropBtn: 'Crop',
+  editBtn: 'Edit',
+  editPageMenu: 'Edit / Zoom / Sketch / Erase',
+  doubleClickHint: 'Double-click untuk zoom, sketch atau erase',
+  editorPan: 'Pan',
+  editorPen: 'Pen',
+  editorHighlight: 'Highlight',
+  editorWhiteout: 'Erase',
+  editorRedact: 'Tutup Box',
+  editorText: 'Text',
+  editorPanTip: 'Drag untuk gerak-gerak display bila dah zoom in.',
+  editorPenTip: 'Pen untuk sketch, bulatkan, garis, atau sign atas dokumen.',
+  editorHighlightTip: 'Highlighter lutsinar untuk tanda teks penting tanpa tutup tulisan.',
+  editorWhiteoutTip: 'Eraser putih: padam kesan kotor, jari, atau tulisan yang tak nak.',
+  editorRedactTip: 'Drag box hitam atau putih untuk tutup info sensitif (IC, no akaun, harga).',
+  editorTextTip: 'Klik mana-mana atas page untuk taip dan tampal nota teks.',
+  editorZoomIn: 'Zoom In (atau scroll mouse wheel ke atas)',
+  editorZoomOut: 'Zoom Out (atau scroll mouse wheel ke bawah)',
+  editorFit: 'Reset Zoom Fit Screen (100%)',
+  editorSaveBtn: 'Confirm & Save Edit',
+  editorTextPlaceholder: 'Taip teks & tekan Enter...',
   menuBtn: 'Menu',
   rightClickToSwitch: 'Right-Click untuk tukar',
   demoInvoice: 'Invoice',

@@ -43,6 +43,7 @@ import {
 } from '../lib/lighting';
 import type { DemoDocKind } from '../lib/camera';
 import { getStrings, type Lang } from '../lib/i18n';
+import { playStudioSoundById, STUDIO_SOUNDS } from '../lib/sounds';
 import { Tip } from './Tip';
 
 interface ScannerStageProps {
@@ -61,6 +62,8 @@ interface ScannerStageProps {
   hwBridge: HardwareBridgeStatus;
   autoCrop: boolean;
   soundEnabled: boolean;
+  scanSoundId: string;
+  saveSoundId: string;
   liveQuad: QuadPoints | null;
   triggerMode: TriggerMode;
   isContinuousRunning: boolean;
@@ -92,6 +95,8 @@ interface ScannerStageProps {
   onResetLighting: () => void;
   onToggleAutoCrop: () => void;
   onToggleSound: () => void;
+  onChangeScanSound: (id: string) => void;
+  onChangeSaveSound: (id: string) => void;
   onChangeTriggerMode: (mode: TriggerMode) => void;
   onChangeTimerSec: (sec: number) => void;
   onPrimaryAction: () => void;
@@ -122,6 +127,8 @@ export function ScannerStage({
   hwBridge,
   autoCrop,
   soundEnabled,
+  scanSoundId,
+  saveSoundId,
   liveQuad,
   triggerMode,
   isContinuousRunning,
@@ -153,6 +160,8 @@ export function ScannerStage({
   onResetLighting,
   onToggleAutoCrop,
   onToggleSound,
+  onChangeScanSound,
+  onChangeSaveSound,
   onChangeTriggerMode,
   onChangeTimerSec,
   onPrimaryAction,
@@ -169,6 +178,7 @@ export function ScannerStage({
   const t = getStrings(lang);
   const [showCameraPopover, setShowCameraPopover] = useState(false);
   const [showLightPopover, setShowLightPopover] = useState(false);
+  const [showSoundPopover, setShowSoundPopover] = useState(false);
 
   const softwareFilter = buildSoftwareCssFilter(lighting, lightCaps);
   const isCustomLight =
@@ -436,6 +446,7 @@ export function ScannerStage({
               onClick={() => {
                 setShowLightPopover((v) => !v);
                 setShowCameraPopover(false);
+                setShowSoundPopover(false);
               }}
               className={`h-8 px-2.5 rounded-lg border backdrop-blur-md flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer transition-colors ${
                 showLightPopover
@@ -477,8 +488,16 @@ export function ScannerStage({
 
           <Tip text={t.tips.soundBtn}>
             <button
-              onClick={onToggleSound}
-              className="h-8 px-2.5 rounded-lg bg-black/65 hover:bg-black/85 text-white/90 border border-white/15 backdrop-blur-md flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer"
+              onClick={() => {
+                setShowSoundPopover((v) => !v);
+                setShowLightPopover(false);
+                setShowCameraPopover(false);
+              }}
+              className={`h-8 px-2.5 rounded-lg border backdrop-blur-md flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer ${
+                showSoundPopover
+                  ? 'bg-white text-[#14171A] border-white shadow-md'
+                  : 'bg-black/65 hover:bg-black/85 text-white/90 border-white/15'
+              }`}
             >
               {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5 text-white/50" />}
               <span>{soundEnabled ? t.soundOn : t.soundMuted}</span>
@@ -490,6 +509,7 @@ export function ScannerStage({
               onClick={() => {
                 setShowCameraPopover((v) => !v);
                 setShowLightPopover(false);
+                setShowSoundPopover(false);
               }}
               className={`h-8 px-2.5 rounded-lg border backdrop-blur-md flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer ${
                 showCameraPopover
@@ -501,6 +521,86 @@ export function ScannerStage({
               <span>{t.cameraLabelBtn}</span>
             </button>
           </Tip>
+
+          {/* Floating Sound Picker Popover (22 Sounds) */}
+          {showSoundPopover && (
+            <div className="absolute bottom-10 right-0 w-80 bg-white rounded-xl border border-[#D8DCE0] shadow-2xl p-3.5 text-[12px] text-[#14171A] space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[12.5px] flex items-center gap-1.5">
+                  <Volume2 className="w-4 h-4 text-[#D93829]" />
+                  {t.soundsTitle}
+                </span>
+                <button
+                  onClick={onToggleSound}
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer border ${
+                    soundEnabled
+                      ? 'bg-[#F0F9F4] text-[#1E6B45] border-[#B7E1CA]'
+                      : 'bg-[#F2F3F4] text-[#6B7280] border-[#E4E6E8]'
+                  }`}
+                >
+                  {soundEnabled ? t.soundOn : t.soundMuted}
+                </button>
+              </div>
+
+              <div className="space-y-2.5">
+                <div>
+                  <label className="block text-[11px] font-medium text-[#4B5563] mb-1">
+                    {t.pageScanSound}
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={scanSoundId}
+                      onChange={(e) => {
+                        onChangeScanSound(e.target.value);
+                        playStudioSoundById(e.target.value, true);
+                      }}
+                      className="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-[#D8DCE0] bg-[#F7F7F5] text-[11.5px]"
+                    >
+                      {STUDIO_SOUNDS.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      onClick={() => playStudioSoundById(scanSoundId, true)}
+                      className="px-2.5 py-1.5 rounded-lg bg-[#14171A] text-white text-[11px] font-semibold hover:bg-[#2A2F35] cursor-pointer shrink-0"
+                    >
+                      ▶ {t.testSoundBtn}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-medium text-[#4B5563] mb-1">
+                    {t.pdfDoneSound}
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={saveSoundId}
+                      onChange={(e) => {
+                        onChangeSaveSound(e.target.value);
+                        playStudioSoundById(e.target.value, true);
+                      }}
+                      className="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-[#D8DCE0] bg-[#F7F7F5] text-[11.5px]"
+                    >
+                      {STUDIO_SOUNDS.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      onClick={() => playStudioSoundById(saveSoundId, true)}
+                      className="px-2.5 py-1.5 rounded-lg bg-[#D93829] text-white text-[11px] font-semibold hover:bg-[#B82C20] cursor-pointer shrink-0"
+                    >
+                      ▶ {t.testSoundBtn}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Floating Light & Exposure Panel */}
           {showLightPopover && (
@@ -918,15 +1018,36 @@ export function ScannerStage({
           </div>
 
           {triggerMode === 'timer' && (
-            <select
-              value={timerIntervalSec}
-              onChange={(e) => onChangeTimerSec(Number(e.target.value))}
-              className="h-8 px-2 rounded-lg border border-[#E4E6E8] bg-[#F7F7F5] text-[11.5px] font-mono-num font-medium"
-            >
-              <option value={2}>2s</option>
-              <option value={3}>3s</option>
-              <option value={5}>5s</option>
-            </select>
+            <Tip text={t.customTimerTip}>
+              <div className="h-8 inline-flex items-center rounded-lg border border-[#D8DCE0] bg-[#F7F7F5] overflow-hidden text-[11.5px] font-mono-num">
+                <button
+                  onClick={() => onChangeTimerSec(Math.max(1, timerIntervalSec - 1))}
+                  className="px-2 h-full hover:bg-[#E5E7EB] text-[#4B5563] font-bold cursor-pointer"
+                >
+                  −
+                </button>
+                <input
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={timerIntervalSec}
+                  onChange={(e) => {
+                    const v = parseInt(e.target.value, 10);
+                    if (!Number.isNaN(v)) onChangeTimerSec(Math.max(1, Math.min(60, v)));
+                  }}
+                  className="w-10 text-center bg-white h-full font-semibold text-[#14171A] focus:outline-none border-x border-[#E4E6E8]"
+                />
+                <span className="px-1 text-[10.5px] text-[#6B7280] bg-white h-full flex items-center">
+                  s
+                </span>
+                <button
+                  onClick={() => onChangeTimerSec(Math.min(60, timerIntervalSec + 1))}
+                  className="px-2 h-full hover:bg-[#E5E7EB] text-[#4B5563] font-bold cursor-pointer border-l border-[#E4E6E8]"
+                >
+                  +
+                </button>
+              </div>
+            </Tip>
           )}
 
           <Tip

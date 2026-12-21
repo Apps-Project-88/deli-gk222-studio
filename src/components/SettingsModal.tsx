@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { X, Plus, Trash2, Sparkles, KeyRound, Sliders } from 'lucide-react';
+import { X, Plus, Trash2, Sparkles, KeyRound, Sliders, Volume2 } from 'lucide-react';
 import type { AppSettings, Category } from '../types';
 import { getStrings, type Lang } from '../lib/i18n';
+import { playStudioSoundById, STUDIO_SOUNDS } from '../lib/sounds';
 
 interface SettingsModalProps {
   lang: Lang;
@@ -194,6 +195,90 @@ export function SettingsModal({
               />
               <span className="text-[#374151]">{t.autoAiNamingLabel}</span>
             </label>
+          </section>
+
+          {/* Completion & Scan Sounds (22 Sounds) + Custom Timer */}
+          <section className="space-y-3 pt-4 border-t border-[#EFEFEF]">
+            <div className="flex items-center gap-1.5">
+              <Volume2 className="w-4 h-4 text-[#D93829]" />
+              <h3 className="font-semibold text-[#14171A]">{t.soundsTitle}</h3>
+            </div>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11.5px] text-[#4B5563] mb-1">
+                  {t.pageScanSound}
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <select
+                    value={settings.scanSoundId}
+                    onChange={(e) => {
+                      onUpdateSettings({ scanSoundId: e.target.value });
+                      playStudioSoundById(e.target.value, true);
+                    }}
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-[#D8DCE0] bg-white text-[12px]"
+                  >
+                    {STUDIO_SOUNDS.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={() => playStudioSoundById(settings.scanSoundId, true)}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#14171A] text-white text-[11.5px] font-semibold hover:bg-[#2A2F35] cursor-pointer shrink-0"
+                  >
+                    ▶ {t.testSoundBtn}
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11.5px] text-[#4B5563] mb-1">
+                  {t.pdfDoneSound}
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <select
+                    value={settings.saveSoundId}
+                    onChange={(e) => {
+                      onUpdateSettings({ saveSoundId: e.target.value });
+                      playStudioSoundById(e.target.value, true);
+                    }}
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-[#D8DCE0] bg-white text-[12px]"
+                  >
+                    {STUDIO_SOUNDS.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={() => playStudioSoundById(settings.saveSoundId, true)}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#D93829] text-white text-[11.5px] font-semibold hover:bg-[#B82C20] cursor-pointer shrink-0"
+                  >
+                    ▶ {t.testSoundBtn}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 bg-[#F7F7F5] px-3 py-2 rounded-lg border border-[#E4E6E8]">
+              <span className="text-[12px] text-[#374151] font-medium">{t.customTimerLabel}</span>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={settings.timerIntervalSec}
+                  onChange={(e) => {
+                    const v = parseInt(e.target.value, 10);
+                    if (!Number.isNaN(v)) {
+                      onUpdateSettings({ timerIntervalSec: Math.max(1, Math.min(60, v)) });
+                    }
+                  }}
+                  className="w-16 text-center px-2 py-1 rounded-md border border-[#D8DCE0] bg-white font-mono-num font-semibold"
+                />
+                <span className="text-[11.5px] text-[#6B7280]">sec</span>
+              </div>
+            </div>
           </section>
 
           {/* Auto-Scan Sensitivity & Camera Resolution */}

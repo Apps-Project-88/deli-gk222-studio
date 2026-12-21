@@ -106,6 +106,8 @@ export interface AppSettings {
   ocrLanguages: string[]; // e.g. ['eng', 'msa', 'chi_sim']
   autoCrop: boolean;
   soundEnabled: boolean;
+  scanSoundId: string;
+  saveSoundId: string;
   geminiApiKey: string;
   autoAiNaming: boolean;
   filenamePattern: 'date-category' | 'category-date';

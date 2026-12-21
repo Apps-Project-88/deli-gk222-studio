@@ -61,12 +61,14 @@ import {
   type DirHandleLike,
 } from './lib/storage';
 import { suggestNameAndCategoryWithGemini } from './lib/gemini';
+import { playStudioSoundById } from './lib/sounds';
 import type { Lang } from './lib/i18n';
 import { Header } from './components/Header';
 import { ScannerStage } from './components/ScannerStage';
 import { BatchPanel } from './components/BatchPanel';
 import { ContextMenu } from './components/ContextMenu';
 import { CropModal } from './components/CropModal';
+import { PageEditorModal } from './components/PageEditorModal';
 import { WelcomeTour } from './components/WelcomeTour';
 import { GuideModal } from './components/GuideModal';
 import { SettingsModal } from './components/SettingsModal';
@@ -86,6 +88,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   ocrLanguages: ['eng'],
   autoCrop: true,
   soundEnabled: true,
+  scanSoundId: 'shutter-crisp',
+  saveSoundId: 'chime-warm',
   geminiApiKey: '',
   autoAiNaming: false,
   filenamePattern: 'date-category',
@@ -208,6 +212,7 @@ export default function App() {
   const [history, setHistory] = useState<SavedDocument[]>([]);
   const [contextMenu, setContextMenu] = useState<ContextMenuState>(null);
   const [cropPageId, setCropPageId] = useState<string | null>(null);
+  const [editPageId, setEditPageId] = useState<string | null>(null);
   const [showGuide, setShowGuide] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -499,7 +504,7 @@ export default function App() {
     if (!vid || vid.readyState < 2 || isCapturing) return;
     setIsCapturing(true);
     setShutterFlash(true);
-    playStudioSound('capture', settings.soundEnabled);
+    playStudioSoundById(settings.scanSoundId, settings.soundEnabled);
     setTimeout(() => setShutterFlash(false), 240);
 
     try {
@@ -620,6 +625,7 @@ export default function App() {
     settings.geminiApiKey,
     settings.ocrEnabled,
     settings.ocrLanguages,
+    settings.scanSoundId,
     settings.soundEnabled,
     showToast,
   ]);
@@ -718,7 +724,7 @@ export default function App() {
           pdfBlobUrl: blobUrl,
         };
         setHistory((prev) => [savedDoc, ...prev]);
-        playStudioSound('save', settings.soundEnabled);
+        playStudioSoundById(settings.saveSoundId, settings.soundEnabled);
 
         if (!overridePages) {
           const nextSeq = docSeq + 1;
@@ -751,6 +757,7 @@ export default function App() {
       pages,
       saveDir,
       settings.filenamePattern,
+      settings.saveSoundId,
       settings.soundEnabled,
       showToast,
     ]
@@ -780,6 +787,7 @@ export default function App() {
       pages.length,
       saveCurrentBatch,
       settings.filenamePattern,
+      settings.saveSoundId,
       settings.soundEnabled,
       showToast,
     ]
@@ -893,7 +901,7 @@ export default function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (showGuide || showSettings || showHistory || cropPageId) return;
+      if (showGuide || showSettings || showHistory || cropPageId || editPageId) return;
 
       if (e.code === 'Space') {
         e.preventDefault();
@@ -919,6 +927,7 @@ export default function App() {
     captureNow,
     categories,
     cropPageId,
+    editPageId,
     handleSelectCategory,
     pages.length,
     saveCurrentBatch,
@@ -950,6 +959,7 @@ export default function App() {
   };
 
   const cropPage = pages.find((p) => p.id === cropPageId) || null;
+  const editPage = pages.find((p) => p.id === editPageId) || null;
 
   return (
     <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#F7F7F5] text-[#14171A]">
@@ -988,6 +998,8 @@ export default function App() {
           hwBridge={hwBridge}
           autoCrop={settings.autoCrop}
           soundEnabled={settings.soundEnabled}
+          scanSoundId={settings.scanSoundId}
+          saveSoundId={settings.saveSoundId}
           liveQuad={liveQuad}
           triggerMode={triggerMode}
           isContinuousRunning={isContinuousRunning}
@@ -1071,6 +1083,8 @@ export default function App() {
           }}
           onToggleAutoCrop={() => setSettings((s) => ({ ...s, autoCrop: !s.autoCrop }))}
           onToggleSound={() => setSettings((s) => ({ ...s, soundEnabled: !s.soundEnabled }))}
+          onChangeScanSound={(id) => setSettings((s) => ({ ...s, scanSoundId: id }))}
+          onChangeSaveSound={(id) => setSettings((s) => ({ ...s, saveSoundId: id }))}
           onChangeTriggerMode={(mode) => {
             setTriggerMode(mode);
             setIsContinuousRunning(mode !== 'manual');
@@ -1138,6 +1152,7 @@ export default function App() {
               return next;
             });
           }}
+          onEditPage={(id) => setEditPageId(id)}
           onCropPage={(id) => setCropPageId(id)}
           onPageContextMenu={(e, pageId) => {
             e.preventDefault();
@@ -1184,6 +1199,7 @@ export default function App() {
           setScanMode(m);
           setIdFrontCanvas(null);
         }}
+        onEditPage={(id) => setEditPageId(id)}
         onMovePageToCategory={handleMovePageToCategory}
         onCropPage={(id) => setCropPageId(id)}
         onChangePageFilter={(id, f) => reprocessPage(id, { filter: f })}
@@ -1204,6 +1220,29 @@ export default function App() {
         page={cropPage}
         onClose={() => setCropPageId(null)}
         onApply={(pageId, quad) => reprocessPage(pageId, { quad })}
+      />
+
+      <PageEditorModal
+        lang={lang}
+        page={editPage}
+        onClose={() => setEditPageId(null)}
+        onOpenCrop={(id) => setCropPageId(id)}
+        onSaveEdited={(pageId, res) => {
+          setPages((prev) =>
+            prev.map((p) =>
+              p.id === pageId
+                ? {
+                    ...p,
+                    processedDataUrl: res.processedDataUrl,
+                    width: res.width,
+                    height: res.height,
+                    sizeKb: res.sizeKb,
+                  }
+                : p
+            )
+          );
+          showToast('Saved page edits!', 'ok');
+        }}
       />
 
       <WelcomeTour
