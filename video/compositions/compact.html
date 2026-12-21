@@ -1,0 +1,109 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #F7F7F5;
+      padding: 68px 96px;
+      display: flex;
+      gap: 56px;
+      align-items: center;
+      overflow: hidden;
+    }
+    .cmp-left {
+      flex: 1.35;
+      border-radius: 22px;
+      overflow: hidden;
+      border: 2px solid #D8DCE0;
+      box-shadow: 0 28px 64px rgba(20, 23, 26, 0.14);
+      background: #14171A;
+    }
+    .cmp-left img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .cmp-right {
+      flex: 0.85;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .cmp-kicker {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #2F855A;
+    }
+    .cmp-title {
+      font-size: 50px;
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+      color: #14171A;
+    }
+    .cmp-stat-card {
+      background: #FFFFFF;
+      border: 2px solid #B7E1CA;
+      border-radius: 20px;
+      padding: 24px 28px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+    .cmp-stat-num {
+      font-size: 64px;
+      font-weight: 700;
+      color: #1E6B45;
+      font-family: "JetBrains Mono", monospace;
+    }
+    .cmp-stat-label {
+      font-size: 20px;
+      color: #4B5563;
+      text-align: right;
+    }
+    .cmp-modes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .cmp-chip {
+      background: #FFFFFF;
+      border: 1.5px solid #E4E6E8;
+      border-radius: 14px;
+      padding: 16px 18px;
+      font-size: 19px;
+      font-weight: 600;
+      color: #14171A;
+    }
+  </style>
+  <div id="root" data-composition-id="compact" data-width="1920" data-height="1080">
+    <div id="cmp-left" class="cmp-left">
+      <img src="assets/screen-receipt.png" alt="Compact petty receipt scan" />
+    </div>
+    <div class="cmp-right">
+      <div id="cmp-kicker" class="cmp-kicker">Step 2 · Smart File Sizes</div>
+      <h2 id="cmp-title" class="cmp-title">Crisp to Print. Tiny to Store.</h2>
+      <div id="cmp-stat" class="cmp-stat-card">
+        <div class="cmp-stat-num">46 KB</div>
+        <div class="cmp-stat-label">Petty Receipt Preset<br/>Auto-Cropped &amp; White BG</div>
+      </div>
+      <div id="cmp-modes" class="cmp-modes">
+        <div class="cmp-chip">ID Card Front + Back</div>
+        <div class="cmp-chip">Multi-Receipt Split</div>
+        <div class="cmp-chip">Book Spread Split</div>
+        <div class="cmp-chip">Crisp White &amp; B&amp;W</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#cmp-left", { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: 0.65, ease: "power3.out" }, 0.15)
+      .fromTo("#cmp-kicker", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.4)
+      .fromTo("#cmp-title", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.6)
+      .fromTo("#cmp-stat", { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.55, ease: "back.out(1.4)" }, 1.2)
+      .fromTo("#cmp-modes", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, 2.1);
+    window.__timelines["compact"] = tl;
+  </script>
+</template>

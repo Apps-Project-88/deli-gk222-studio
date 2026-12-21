@@ -1,0 +1,24 @@
+{
+  "name": "DeliScan Studio — GK222 English Scanner",
+  "short_name": "DeliScan",
+  "description": "English overhead document scanner for Deli GK222 on Windows & Mac with continuous right-click category scanning, compact PDFs, offline OCR, and AI smart naming.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F7F7F5",
+  "theme_color": "#D93829",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

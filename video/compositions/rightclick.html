@@ -1,0 +1,134 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #14171A;
+      color: #FFFFFF;
+      padding: 68px 96px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+    .rc-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 32px;
+    }
+    .rc-kicker {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #F87171;
+      margin-bottom: 8px;
+    }
+    .rc-heading {
+      font-size: 48px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+    .rc-pills {
+      display: flex;
+      gap: 14px;
+    }
+    .rc-pill {
+      padding: 12px 20px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 19px;
+      color: #E5E7EB;
+    }
+    .rc-stage {
+      position: relative;
+      width: 1520px;
+      height: 810px;
+      margin: 0 auto;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.5);
+    }
+    .rc-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .rc-cursor {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 34px;
+      height: 34px;
+      z-index: 10;
+    }
+    .rc-callout {
+      position: absolute;
+      right: 42px;
+      bottom: 42px;
+      width: 470px;
+      padding: 22px 26px;
+      border-radius: 18px;
+      background: rgba(20, 23, 26, 0.92);
+      border: 2px solid #D93829;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      z-index: 12;
+    }
+    .rc-callout-title {
+      font-size: 24px;
+      font-weight: 700;
+      color: #FFFFFF;
+      margin-bottom: 8px;
+    }
+    .rc-callout-body {
+      font-size: 19px;
+      line-height: 1.45;
+      color: #D1D5DB;
+    }
+  </style>
+  <div id="root" data-composition-id="rightclick" data-width="1920" data-height="1080">
+    <div id="rc-top" class="rc-top">
+      <div>
+        <div class="rc-kicker">Step 1 · Continuous Workflow</div>
+        <h2 class="rc-heading">Right-Click to Switch or Add Categories</h2>
+      </div>
+      <div class="rc-pills">
+        <div class="rc-pill">Don't click → Same Category PDF</div>
+        <div class="rc-pill">Right-Click → Auto-Save &amp; Switch Folder</div>
+      </div>
+    </div>
+
+    <div class="rc-stage">
+      <img id="rc-img-before" class="rc-img" src="assets/screen-main.png" alt="Before right click" />
+      <img id="rc-img-after" class="rc-img" src="assets/screen-rightclick.png" alt="Right click context menu" />
+
+      <svg id="rc-cursor" class="rc-cursor" viewBox="0 0 32 32" fill="none">
+        <path d="M5 3L25 14L15.5 17.5L12 27L5 3Z" fill="#FFFFFF" stroke="#14171A" stroke-width="2.5" stroke-linejoin="round"/>
+      </svg>
+
+      <div id="rc-callout" class="rc-callout">
+        <div class="rc-callout-title">One-Handed Continuous Scanning</div>
+        <div class="rc-callout-body">
+          Left hand flips pages. Right hand right-clicks anytime to pick a category or add a new folder inline — zero keyboard needed.
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#rc-top", { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.1)
+      .fromTo("#rc-img-before", { opacity: 0, scale: 1.03 }, { opacity: 1, scale: 1, duration: 0.55, ease: "power2.out" }, 0.2)
+      .fromTo("#rc-cursor", { x: 960, y: 580, opacity: 0 }, { x: 960, y: 580, opacity: 1, duration: 0.3 }, 1.2)
+      .to("#rc-cursor", { x: 430, y: 270, duration: 1.5, ease: "power2.inOut" }, 1.6)
+      .to("#rc-cursor", { scale: 0.82, duration: 0.12, yoyo: true, repeat: 1 }, 3.3)
+      .fromTo("#rc-img-after", { opacity: 0 }, { opacity: 1, duration: 0.25, ease: "power2.out" }, 3.45)
+      .fromTo("#rc-callout", { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, 4.2)
+      .to("#rc-cursor", { x: 470, y: 405, duration: 1.2, ease: "power2.inOut" }, 6.4);
+    window.__timelines["rightclick"] = tl;
+  </script>
+</template>

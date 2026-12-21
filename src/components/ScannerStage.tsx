@@ -1,0 +1,597 @@
+import { useState } from 'react';
+import {
+  Camera,
+  RotateCw,
+  FlipHorizontal2,
+  SlidersHorizontal,
+  Volume2,
+  VolumeX,
+  ScanLine,
+  Play,
+  Pause,
+  Timer,
+  Hand,
+  Zap,
+  CreditCard,
+  BookOpen,
+  ReceiptText,
+  FileText,
+  Sparkles,
+  RefreshCw,
+} from 'lucide-react';
+import type {
+  CameraInfo,
+  CompressionProfileId,
+  FilterMode,
+  QuadPoints,
+  ScanMode,
+  TriggerMode,
+} from '../types';
+import { COMPRESSION_PROFILES, type MotionState } from '../lib/vision';
+import type { DemoDocKind } from '../lib/camera';
+
+interface ScannerStageProps {
+  videoRef: React.RefObject<HTMLVideoElement | null>;
+  cameras: CameraInfo[];
+  selectedCameraId: string;
+  isCameraActive: boolean;
+  cameraError: string | null;
+  isDemoMode: boolean;
+  demoDoc: DemoDocKind;
+  rotation: 0 | 90 | 180 | 270;
+  mirror: boolean;
+  brightness: number;
+  contrast: number;
+  autoCrop: boolean;
+  soundEnabled: boolean;
+  liveQuad: QuadPoints | null;
+  triggerMode: TriggerMode;
+  isContinuousRunning: boolean;
+  motionState: MotionState;
+  motionProgress: number;
+  timerCountdown: number | null;
+  timerIntervalSec: number;
+  scanMode: ScanMode;
+  idFrontPending: boolean;
+  filter: FilterMode;
+  compression: CompressionProfileId;
+  activeCategoryName: string;
+  activeCategoryColor: string;
+  shutterFlash: boolean;
+  isCapturing: boolean;
+  onSelectCamera: (id: string) => void;
+  onRefreshCameras: () => void;
+  onStartDemo: () => void;
+  onChangeDemoDoc: (doc: DemoDocKind) => void;
+  onRotate: () => void;
+  onToggleMirror: () => void;
+  onChangeBrightness: (v: number) => void;
+  onChangeContrast: (v: number) => void;
+  onToggleAutoCrop: () => void;
+  onToggleSound: () => void;
+  onChangeTriggerMode: (mode: TriggerMode) => void;
+  onChangeTimerSec: (sec: number) => void;
+  onPrimaryAction: () => void;
+  onChangeScanMode: (mode: ScanMode) => void;
+  onCancelIdPending: () => void;
+  onChangeFilter: (f: FilterMode) => void;
+  onChangeCompression: (c: CompressionProfileId) => void;
+  onCanvasContextMenu: (e: React.MouseEvent) => void;
+  onCanvasLeftClick: () => void;
+}
+
+export function ScannerStage({
+  videoRef,
+  cameras,
+  selectedCameraId,
+  isCameraActive,
+  cameraError,
+  isDemoMode,
+  demoDoc,
+  rotation,
+  mirror,
+  brightness,
+  contrast,
+  autoCrop,
+  soundEnabled,
+  liveQuad,
+  triggerMode,
+  isContinuousRunning,
+  motionState,
+  motionProgress,
+  timerCountdown,
+  timerIntervalSec,
+  scanMode,
+  idFrontPending,
+  filter,
+  compression,
+  activeCategoryName,
+  activeCategoryColor,
+  shutterFlash,
+  isCapturing,
+  onSelectCamera,
+  onRefreshCameras,
+  onStartDemo,
+  onChangeDemoDoc,
+  onRotate,
+  onToggleMirror,
+  onChangeBrightness,
+  onChangeContrast,
+  onToggleAutoCrop,
+  onToggleSound,
+  onChangeTriggerMode,
+  onChangeTimerSec,
+  onPrimaryAction,
+  onChangeScanMode,
+  onCancelIdPending,
+  onChangeFilter,
+  onChangeCompression,
+  onCanvasContextMenu,
+  onCanvasLeftClick,
+}: ScannerStageProps) {
+  const [showCameraPopover, setShowCameraPopover] = useState(false);
+
+  const transformStyle = {
+    transform: `${mirror ? 'scaleX(-1) ' : ''}rotate(${rotation}deg)`,
+    filter:
+      brightness !== 100 || contrast !== 100
+        ? `brightness(${brightness}%) contrast(${contrast}%)`
+        : undefined,
+  };
+
+  return (
+    <div className="flex-1 min-w-0 flex flex-col bg-[#F7F7F5] p-3 gap-2.5 overflow-hidden">
+      {/* Live Camera Viewfinder */}
+      <div
+        data-tour="stage"
+        onContextMenu={onCanvasContextMenu}
+        onClick={(e) => {
+          if (e.button === 0 && triggerMode === 'manual' && isCameraActive) {
+            onCanvasLeftClick();
+          }
+        }}
+        className="relative flex-1 min-h-0 rounded-2xl bg-[#16191D] border border-[#2A2F36] overflow-hidden flex items-center justify-center shadow-inner select-none cursor-crosshair group"
+      >
+        {/* Live Video Stream */}
+        <video
+          ref={videoRef}
+          autoPlay
+          playsInline
+          muted
+          style={transformStyle}
+          className={`max-w-full max-h-full object-contain transition-transform duration-200 ${
+            isCameraActive ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+
+        {/* Real-time Auto-Crop Bounding Quad Overlay */}
+        {isCameraActive && autoCrop && liveQuad && rotation === 0 && !mirror && (
+          <svg
+            className="absolute inset-0 w-full h-full pointer-events-none"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+          >
+            <polygon
+              points={liveQuad.map((p) => `${p.x * 100},${p.y * 100}`).join(' ')}
+              fill="rgba(47, 133, 90, 0.08)"
+              stroke="#48BB78"
+              strokeWidth="0.45"
+              strokeDasharray="1.5 1"
+            />
+            {liveQuad.map((p, i) => (
+              <circle
+                key={i}
+                cx={p.x * 100}
+                cy={p.y * 100}
+                r="1.1"
+                fill="#48BB78"
+                stroke="#FFFFFF"
+                strokeWidth="0.3"
+              />
+            ))}
+          </svg>
+        )}
+
+        {/* Shutter Flash Overlay */}
+        {shutterFlash && (
+          <div className="absolute inset-0 bg-white pointer-events-none animate-shutter" />
+        )}
+
+        {/* Top-Left HUD: Active Category Pill + Right-Click Hint */}
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="absolute top-3 left-3 flex flex-wrap items-center gap-2 z-10"
+        >
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onCanvasContextMenu(e);
+            }}
+            title="Right-click anywhere on camera (or click here) to switch or add Category"
+            className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/70 hover:bg-black/85 backdrop-blur-md text-white text-[12px] font-medium border border-white/15 transition-colors cursor-pointer"
+          >
+            <span
+              className="w-2.5 h-2.5 rounded-full shrink-0"
+              style={{ backgroundColor: activeCategoryColor }}
+            />
+            <span>{activeCategoryName}</span>
+            <span className="text-[10px] text-white/60 border-l border-white/20 pl-2">
+              Right-Click to switch
+            </span>
+          </button>
+
+          {isDemoMode && (
+            <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-[#14171A]/85 backdrop-blur-md border border-white/15 text-[11px] text-white">
+              <span className="text-[#F59E0B] font-semibold px-1">DEMO:</span>
+              {(
+                [
+                  ['invoice', 'Invoice'],
+                  ['receipt', 'Receipt'],
+                  ['multi-receipt', '2 Receipts'],
+                  ['book', 'Book'],
+                  ['id-card', 'ID'],
+                ] as Array<[DemoDocKind, string]>
+              ).map(([k, lbl]) => (
+                <button
+                  key={k}
+                  onClick={() => onChangeDemoDoc(k)}
+                  className={`px-2 py-0.5 rounded-full transition-colors cursor-pointer ${
+                    demoDoc === k ? 'bg-[#D93829] text-white font-semibold' : 'text-white/75 hover:text-white'
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Top-Right HUD: Continuous Auto-Detect / Timer Status Badge */}
+        {isCameraActive && isContinuousRunning && (
+          <div className="absolute top-3 right-3 z-10 flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-white text-[12px]">
+            {triggerMode === 'auto' ? (
+              <>
+                <span
+                  className={`w-2.5 h-2.5 rounded-full ${
+                    motionState === 'settling'
+                      ? 'bg-[#F59E0B] animate-ping'
+                      : motionState === 'moving'
+                        ? 'bg-[#60A5FA]'
+                        : 'bg-[#48BB78]'
+                  }`}
+                />
+                <span className="font-medium">
+                  {motionState === 'settling'
+                    ? `Hold still... ${Math.round(motionProgress * 100)}%`
+                    : motionState === 'moving'
+                      ? 'Page turning detected...'
+                      : 'Auto-Scan Armed · Place next page'}
+                </span>
+              </>
+            ) : (
+              <>
+                <Timer className="w-3.5 h-3.5 text-[#F59E0B]" />
+                <span className="font-mono-num font-semibold">
+                  Next snap in {timerCountdown ?? timerIntervalSec}s
+                </span>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* ID Card Step 2 Banner */}
+        {idFrontPending && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[#1D4ED8] text-white shadow-xl border border-white/20 text-[12.5px]"
+          >
+            <CreditCard className="w-4 h-4 shrink-0" />
+            <span>
+              <strong>ID Front captured!</strong> Flip the card over and capture the Back side.
+            </span>
+            <button
+              onClick={onCancelIdPending}
+              className="px-2 py-0.5 rounded bg-white/20 hover:bg-white/30 text-[11px] cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        )}
+
+        {/* Camera Controls Popover Button (Bottom-Right of Viewfinder) */}
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="absolute bottom-3 right-3 z-20 flex items-center gap-1.5"
+        >
+          <button
+            onClick={onRotate}
+            title="Rotate Camera 90°"
+            className="h-8 px-2.5 rounded-lg bg-black/65 hover:bg-black/85 text-white/90 border border-white/15 backdrop-blur-md flex items-center gap-1 text-[11.5px] cursor-pointer"
+          >
+            <RotateCw className="w-3.5 h-3.5" />
+            <span className="font-mono-num">{rotation}°</span>
+          </button>
+
+          <button
+            onClick={onToggleAutoCrop}
+            title="Toggle Automatic Document Edge Crop & Deskew"
+            className={`h-8 px-2.5 rounded-lg border backdrop-blur-md flex items-center gap-1.5 text-[11.5px] cursor-pointer ${
+              autoCrop
+                ? 'bg-[#1E6B45]/85 border-[#48BB78]/50 text-white'
+                : 'bg-black/65 border-white/15 text-white/75'
+            }`}
+          >
+            <ScanLine className="w-3.5 h-3.5" />
+            <span>Auto-Crop {autoCrop ? 'ON' : 'OFF'}</span>
+          </button>
+
+          <button
+            onClick={onToggleSound}
+            title={soundEnabled ? 'Mute shutter sounds' : 'Unmute shutter sounds'}
+            className="h-8 w-8 rounded-lg bg-black/65 hover:bg-black/85 text-white/90 border border-white/15 backdrop-blur-md flex items-center justify-center cursor-pointer"
+          >
+            {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5 text-white/50" />}
+          </button>
+
+          <button
+            onClick={() => setShowCameraPopover((v) => !v)}
+            title="Camera Picker & Exposure Controls"
+            className={`h-8 w-8 rounded-lg border backdrop-blur-md flex items-center justify-center cursor-pointer ${
+              showCameraPopover
+                ? 'bg-white text-[#14171A] border-white'
+                : 'bg-black/65 hover:bg-black/85 text-white/90 border-white/15'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+          </button>
+
+          {showCameraPopover && (
+            <div className="absolute bottom-10 right-0 w-72 bg-white rounded-xl border border-[#D8DCE0] shadow-2xl p-3.5 text-[12px] text-[#14171A] space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-[12.5px]">Camera &amp; Optics</span>
+                <button
+                  onClick={onRefreshCameras}
+                  className="text-[11px] text-[#4B5563] hover:text-[#14171A] flex items-center gap-1 cursor-pointer"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  Refresh
+                </button>
+              </div>
+              <select
+                value={isDemoMode ? '__demo__' : selectedCameraId}
+                onChange={(e) => {
+                  if (e.target.value === '__demo__') onStartDemo();
+                  else onSelectCamera(e.target.value);
+                }}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-[#D8DCE0] bg-[#F7F7F5] text-[12px]"
+              >
+                {cameras.map((c) => (
+                  <option key={c.deviceId} value={c.deviceId}>
+                    {c.isGk222 ? '★ ' : ''}
+                    {c.label}
+                  </option>
+                ))}
+                <option value="__demo__">Demo Scanner Mat (No Hardware)</option>
+              </select>
+
+              <div className="space-y-2">
+                <div>
+                  <div className="flex justify-between text-[11px] text-[#4B5563] mb-0.5">
+                    <span>Brightness</span>
+                    <span className="font-mono-num">{brightness}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={60}
+                    max={150}
+                    value={brightness}
+                    onChange={(e) => onChangeBrightness(Number(e.target.value))}
+                    className="w-full accent-[#D93829]"
+                  />
+                </div>
+                <div>
+                  <div className="flex justify-between text-[11px] text-[#4B5563] mb-0.5">
+                    <span>Contrast</span>
+                    <span className="font-mono-num">{contrast}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={60}
+                    max={160}
+                    value={contrast}
+                    onChange={(e) => onChangeContrast(Number(e.target.value))}
+                    className="w-full accent-[#D93829]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-1 border-t border-[#EFEFEF]">
+                <button
+                  onClick={onToggleMirror}
+                  className={`px-2.5 py-1 rounded-md border text-[11.5px] flex items-center gap-1.5 cursor-pointer ${
+                    mirror
+                      ? 'bg-[#14171A] text-white border-[#14171A]'
+                      : 'bg-white text-[#4B5563] border-[#E4E6E8]'
+                  }`}
+                >
+                  <FlipHorizontal2 className="w-3.5 h-3.5" />
+                  Mirror Flip
+                </button>
+                <button
+                  onClick={() => {
+                    onChangeBrightness(100);
+                    onChangeContrast(100);
+                  }}
+                  className="text-[11px] text-[#D93829] hover:underline cursor-pointer"
+                >
+                  Reset Optics
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Empty / Disconnected Camera State */}
+        {!isCameraActive && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-[#16191D]"
+          >
+            <div className="w-14 h-14 rounded-2xl bg-white/8 border border-white/12 flex items-center justify-center mb-4">
+              <Camera className="w-7 h-7 text-white/80" />
+            </div>
+            <h3 className="text-white font-semibold text-[16px] mb-1">
+              {cameraError ? 'Camera Permission Needed' : 'Connect Your Deli GK222 Scanner'}
+            </h3>
+            <p className="text-white/65 text-[12.5px] max-w-md mb-5 leading-relaxed">
+              {cameraError ||
+                'Plug your Deli GK222 into USB on Windows or Mac and allow camera access. Zero Chinese drivers needed.'}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                onClick={onRefreshCameras}
+                className="px-4 py-2 rounded-xl bg-[#D93829] hover:bg-[#B82C20] text-white text-[13px] font-semibold flex items-center gap-2 cursor-pointer"
+              >
+                <Camera className="w-4 h-4" />
+                Connect GK222 Camera
+              </button>
+              <button
+                onClick={onStartDemo}
+                className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-[13px] font-medium flex items-center gap-2 cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4 text-[#F59E0B]" />
+                Try Demo Scanner Mat
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Studio Control Dock */}
+      <div className="shrink-0 bg-white rounded-2xl border border-[#E4E6E8] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-2xs">
+        {/* Left: Trigger Mode + Primary Capture/Continuous Button */}
+        <div className="flex items-center gap-2" data-tour="trigger-bar">
+          <div className="inline-flex rounded-xl bg-[#F2F3F4] p-0.5 border border-[#E4E6E8] text-[11.5px]">
+            {(
+              [
+                ['auto', 'Auto-Turn', Zap],
+                ['manual', 'Manual', Hand],
+                ['timer', 'Timer', Timer],
+              ] as const
+            ).map(([m, label, Icon]) => (
+              <button
+                key={m}
+                onClick={() => onChangeTriggerMode(m)}
+                className={`px-2.5 py-1.5 rounded-[10px] font-medium flex items-center gap-1 transition-all cursor-pointer ${
+                  triggerMode === m
+                    ? 'bg-white text-[#14171A] shadow-2xs'
+                    : 'text-[#6B7280] hover:text-[#14171A]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+
+          {triggerMode === 'timer' && (
+            <select
+              value={timerIntervalSec}
+              onChange={(e) => onChangeTimerSec(Number(e.target.value))}
+              className="h-8 px-2 rounded-lg border border-[#E4E6E8] bg-[#F7F7F5] text-[11.5px] font-mono-num font-medium"
+            >
+              <option value={2}>2s</option>
+              <option value={3}>3s</option>
+              <option value={5}>5s</option>
+            </select>
+          )}
+
+          <button
+            onClick={onPrimaryAction}
+            disabled={!isCameraActive || isCapturing}
+            className={`h-9 px-4 rounded-xl text-[12.5px] font-semibold flex items-center gap-2 transition-all shadow-xs disabled:opacity-45 cursor-pointer ${
+              triggerMode === 'manual'
+                ? 'bg-[#D93829] hover:bg-[#B82C20] text-white'
+                : isContinuousRunning
+                  ? 'bg-[#14171A] hover:bg-[#2A2F35] text-white'
+                  : 'bg-[#2F855A] hover:bg-[#256D49] text-white'
+            }`}
+          >
+            {triggerMode === 'manual' ? (
+              <>
+                <Camera className="w-4 h-4" />
+                <span>{idFrontPending ? 'Capture ID Back' : 'Scan Page (Space)'}</span>
+              </>
+            ) : isContinuousRunning ? (
+              <>
+                <Pause className="w-4 h-4" />
+                <span>Pause Auto-Scan</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-4 h-4 fill-current" />
+                <span>Start Continuous</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Middle/Right: Scan Modes, Enhancement Filter, and Smart File Size Preset */}
+        <div className="flex flex-wrap items-center gap-2" data-tour="size-filter">
+          {/* Special Scan Modes */}
+          <div className="inline-flex rounded-xl bg-[#F2F3F4] p-0.5 border border-[#E4E6E8] text-[11px]">
+            {(
+              [
+                ['standard', 'Doc', FileText],
+                ['id-card', 'ID F+B', CreditCard],
+                ['multi-receipt', 'Multi-Receipt', ReceiptText],
+                ['book-split', 'Book', BookOpen],
+              ] as const
+            ).map(([m, label, Icon]) => (
+              <button
+                key={m}
+                onClick={() => onChangeScanMode(m)}
+                title={`Scan Mode: ${label}`}
+                className={`px-2 py-1.5 rounded-[9px] font-medium flex items-center gap-1 transition-all cursor-pointer ${
+                  scanMode === m
+                    ? 'bg-white text-[#14171A] shadow-2xs'
+                    : 'text-[#6B7280] hover:text-[#14171A]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span className="hidden 2xl:inline">{label}</span>
+              </button>
+            ))}
+          </div>
+
+          {/* Document Filter */}
+          <select
+            value={filter}
+            onChange={(e) => onChangeFilter(e.target.value as FilterMode)}
+            title="Document Enhancement Filter"
+            className="h-8 px-2.5 rounded-xl border border-[#E4E6E8] bg-[#F7F7F5] text-[12px] font-medium text-[#14171A] cursor-pointer"
+          >
+            <option value="crisp">Filter: Crisp White</option>
+            <option value="bw">Filter: B&amp;W Copy</option>
+            <option value="grayscale">Filter: Grayscale</option>
+            <option value="original">Filter: Original Color</option>
+          </select>
+
+          {/* Compact File Size / Resolution Profile */}
+          <select
+            value={compression}
+            onChange={(e) => onChangeCompression(e.target.value as CompressionProfileId)}
+            title="Resolution & File Size Preset (optimized for print & view)"
+            className="h-8 px-2.5 rounded-xl border border-[#B7E1CA] bg-[#F0F9F4] text-[12px] font-medium text-[#1E6B45] cursor-pointer"
+          >
+            {Object.values(COMPRESSION_PROFILES).map((p) => (
+              <option key={p.id} value={p.id}>
+                Size: {p.shortLabel} ({p.targetKb})
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+    </div>
+  );
+}

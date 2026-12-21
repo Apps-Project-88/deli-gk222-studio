@@ -1,0 +1,117 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #14171A;
+      color: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 80px 120px;
+      gap: 44px;
+      overflow: hidden;
+    }
+    .ocr-kicker {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #F59E0B;
+      text-align: center;
+    }
+    .ocr-title {
+      font-size: 56px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      text-align: center;
+      margin-top: 8px;
+    }
+    .ocr-flow {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      width: 100%;
+      max-width: 1580px;
+    }
+    .ocr-card {
+      flex: 1;
+      background: #1F242B;
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      border-radius: 22px;
+      padding: 34px;
+      min-height: 290px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .ocr-card-highlight {
+      border-color: #48BB78;
+      background: #172720;
+    }
+    .ocr-label {
+      font-size: 16px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #9CA3AF;
+    }
+    .ocr-val {
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: #FFFFFF;
+      margin: 16px 0;
+    }
+    .ocr-mono {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 20px;
+      color: #86EFAC;
+      background: rgba(0, 0, 0, 0.35);
+      padding: 12px 16px;
+      border-radius: 12px;
+      word-break: break-all;
+    }
+    .ocr-arrow {
+      font-size: 38px;
+      color: #6B7280;
+      font-weight: 700;
+    }
+  </style>
+  <div id="root" data-composition-id="ocrai" data-width="1920" data-height="1080">
+    <div id="ocr-head">
+      <div class="ocr-kicker">Step 3 · Searchable &amp; Organized</div>
+      <h2 class="ocr-title">Offline OCR + Optional Gemini AI Naming</h2>
+    </div>
+    <div class="ocr-flow">
+      <div id="ocr-c1" class="ocr-card">
+        <div class="ocr-label">1. Offline Searchable PDF</div>
+        <div class="ocr-val">English, Malay &amp; Chinese OCR embedded invisibly inside every PDF.</div>
+        <div class="ocr-mono">Ctrl+F · Copy Text · QR / Barcode</div>
+      </div>
+      <div id="ocr-a1" class="ocr-arrow">→</div>
+      <div id="ocr-c2" class="ocr-card">
+        <div class="ocr-label">2. Optional Gemini AI</div>
+        <div class="ocr-val">Reads receipt vendor, date &amp; total using your own private API key.</div>
+        <div class="ocr-mono">2026-12-22_Shell_Fuel_RM65.pdf</div>
+      </div>
+      <div id="ocr-a2" class="ocr-arrow">→</div>
+      <div id="ocr-c3" class="ocr-card ocr-card-highlight">
+        <div class="ocr-label">3. Auto Category Folder</div>
+        <div class="ocr-val">Saves silently straight into your local Category subfolder.</div>
+        <div class="ocr-mono">Scans/Petty Cash &amp; Receipts/</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#ocr-head", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.15)
+      .fromTo("#ocr-c1", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, 0.75)
+      .fromTo("#ocr-a1", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 1.45)
+      .fromTo("#ocr-c2", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, 1.65)
+      .fromTo("#ocr-a2", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 2.35)
+      .fromTo("#ocr-c3", { opacity: 0, y: 30, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 2.55);
+    window.__timelines["ocrai"] = tl;
+  </script>
+</template>

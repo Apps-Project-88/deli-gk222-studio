@@ -1,0 +1,7 @@
+node_modules/
+dist/
+video/.hyperframes/
+video/explainer-raw.mp4
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,65 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #F7F7F5;
+      padding: 64px 100px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 26px;
+      overflow: hidden;
+    }
+    .ins-title {
+      font-size: 54px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: #14171A;
+      text-align: center;
+    }
+    .ins-sub {
+      font-size: 24px;
+      color: #4B5563;
+      text-align: center;
+    }
+    .ins-frame {
+      width: 1120px;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 2px solid #D8DCE0;
+      box-shadow: 0 24px 60px rgba(20, 23, 26, 0.14);
+    }
+    .ins-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .ins-cta {
+      padding: 16px 34px;
+      border-radius: 999px;
+      background: #D93829;
+      color: #FFFFFF;
+      font-size: 24px;
+      font-weight: 700;
+      box-shadow: 0 12px 30px rgba(217, 56, 41, 0.28);
+    }
+  </style>
+  <div id="root" data-composition-id="install" data-width="1920" data-height="1080">
+    <h2 id="ins-title" class="ins-title">Ready for Your Whole Team — Windows &amp; Mac</h2>
+    <p id="ins-sub" class="ins-sub">1-Click Desktop App Install (PWA) or Download the Portable Offline ZIP</p>
+    <div id="ins-frame" class="ins-frame">
+      <img src="assets/screen-guide.png" alt="Install and Download hub" />
+    </div>
+    <div id="ins-cta" class="ins-cta">Plug in GK222 · Right-Click to Sort · Scan in Seconds</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#ins-title", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.15)
+      .fromTo("#ins-sub", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.4)
+      .fromTo("#ins-frame", { opacity: 0, y: 30, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.65, ease: "power3.out" }, 0.65)
+      .fromTo("#ins-cta", { opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(1.5)" }, 1.45);
+    window.__timelines["install"] = tl;
+  </script>
+</template>

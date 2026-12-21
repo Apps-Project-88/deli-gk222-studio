@@ -1,0 +1,1107 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type {
+  AppSettings,
+  CameraInfo,
+  Category,
+  CompressionProfileId,
+  ContextMenuState,
+  FilterMode,
+  QuadPoints,
+  SavedDocument,
+  ScanMode,
+  ScannedPage,
+  TriggerMode,
+} from './types';
+import {
+  captureVideoFrame,
+  DemoCameraSimulator,
+  listCameras,
+  playStudioSound,
+  startCameraStream,
+  stopStream,
+  type DemoDocKind,
+} from './lib/camera';
+import {
+  composeIdCardPage,
+  compressToJpeg,
+  dataUrlToCanvas,
+  detectAndSplitMultipleReceipts,
+  detectDocumentQuad,
+  enhanceDocument,
+  FULL_QUAD,
+  isFullQuad,
+  MotionDetector,
+  perspectiveWarp,
+  rotateCanvas,
+  type MotionState,
+  splitBookSpread,
+} from './lib/vision';
+import { detectBarcodesAndQr, runOfflineOcr } from './lib/ocr';
+import { buildSearchablePdf } from './lib/pdf';
+import {
+  loadPersistedDirHandle,
+  pickSaveDirectory,
+  savePdfToCategoryFolder,
+  type DirHandleLike,
+} from './lib/storage';
+import { suggestNameAndCategoryWithGemini } from './lib/gemini';
+import { Header } from './components/Header';
+import { ScannerStage } from './components/ScannerStage';
+import { BatchPanel } from './components/BatchPanel';
+import { ContextMenu } from './components/ContextMenu';
+import { CropModal } from './components/CropModal';
+import { WelcomeTour } from './components/WelcomeTour';
+import { GuideModal } from './components/GuideModal';
+import { SettingsModal } from './components/SettingsModal';
+import { HistoryModal } from './components/HistoryModal';
+
+const DEFAULT_CATEGORIES: Category[] = [
+  { id: 'petty-cash', name: 'Petty Cash & Receipts', color: '#D93829' },
+  { id: 'invoices', name: 'Invoices', color: '#2563EB' },
+  { id: 'claims', name: 'Claims', color: '#D97706' },
+  { id: 'contracts', name: 'Contracts', color: '#7C3AED' },
+  { id: 'id-hr', name: 'ID & HR', color: '#2F855A' },
+  { id: 'general', name: 'General', color: '#4B5563' },
+];
+
+const DEFAULT_SETTINGS: AppSettings = {
+  ocrEnabled: false,
+  ocrLanguages: ['eng'],
+  autoCrop: true,
+  soundEnabled: true,
+  geminiApiKey: '',
+  autoAiNaming: false,
+  filenamePattern: 'date-category',
+  motionSensitivity: 6,
+  settleDelayMs: 1100,
+  timerIntervalSec: 3,
+  barcodeAutoName: true,
+  cameraResolution: 'max',
+};
+
+const CAT_COLORS = ['#D93829', '#2563EB', '#2F855A', '#D97706', '#7C3AED', '#0891B2', '#DB2777'];
+
+function loadJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function makeDefaultFilename(catName: string, pattern: AppSettings['filenamePattern'], seq: number): string {
+  const d = new Date();
+  const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const cleanCat = catName.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '') || 'Scan';
+  const num = String(seq).padStart(3, '0');
+  return pattern === 'category-date'
+    ? `${cleanCat}_${dateStr}_${num}`
+    : `${dateStr}_${cleanCat}_${num}`;
+}
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+export default function App() {
+  const [categories, setCategories] = useState<Category[]>(() =>
+    loadJson('deliscan_categories_v1', DEFAULT_CATEGORIES)
+  );
+  const [activeCategoryId, setActiveCategoryId] = useState<string>(() => {
+    const cats = loadJson('deliscan_categories_v1', DEFAULT_CATEGORIES);
+    return cats[0]?.id || 'petty-cash';
+  });
+  const [settings, setSettings] = useState<AppSettings>(() => ({
+    ...DEFAULT_SETTINGS,
+    ...loadJson('deliscan_settings_v1', {}),
+  }));
+
+  // Camera & optics state
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const demoSimRef = useRef<DemoCameraSimulator | null>(null);
+  const motionDetectorRef = useRef<MotionDetector>(new MotionDetector());
+
+  const [cameras, setCameras] = useState<CameraInfo[]>([]);
+  const [selectedCameraId, setSelectedCameraId] = useState<string>('');
+  const [cameraLabel, setCameraLabel] = useState<string>('');
+  const [cameraRes, setCameraRes] = useState<string>('');
+  const [isCameraActive, setIsCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [isDemoMode, setIsDemoMode] = useState(false);
+  const [demoDoc, setDemoDoc] = useState<DemoDocKind>('invoice');
+
+  const [rotation, setRotation] = useState<0 | 90 | 180 | 270>(0);
+  const [mirror, setMirror] = useState(false);
+  const [brightness, setBrightness] = useState(100);
+  const [contrast, setContrast] = useState(100);
+  const [liveQuad, setLiveQuad] = useState<QuadPoints | null>(null);
+
+  // Scanning workflow state
+  const [triggerMode, setTriggerMode] = useState<TriggerMode>('manual');
+  const [isContinuousRunning, setIsContinuousRunning] = useState(false);
+  const [motionState, setMotionState] = useState<MotionState>('idle');
+  const [motionProgress, setMotionProgress] = useState(0);
+  const [timerCountdown, setTimerCountdown] = useState<number | null>(null);
+  const [scanMode, setScanMode] = useState<ScanMode>('standard');
+  const [filter, setFilter] = useState<FilterMode>('crisp');
+  const [compression, setCompression] = useState<CompressionProfileId>('balanced');
+
+  const [pages, setPages] = useState<ScannedPage[]>([]);
+  const [idFrontCanvas, setIdFrontCanvas] = useState<HTMLCanvasElement | null>(null);
+  const [docSeq, setDocSeq] = useState(1);
+  const [filename, setFilename] = useState(() =>
+    makeDefaultFilename(DEFAULT_CATEGORIES[0].name, DEFAULT_SETTINGS.filenamePattern, 1)
+  );
+  const [shutterFlash, setShutterFlash] = useState(false);
+  const [isCapturing, setIsCapturing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  // OCR & AI state
+  const [ocrRunning, setOcrRunning] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState(0);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiSummary, setAiSummary] = useState<string | null>(null);
+  const [aiSuggestedCategory, setAiSuggestedCategory] = useState<string | null>(null);
+
+  // Folder, History, Modals, Tour, PWA
+  const [saveDir, setSaveDir] = useState<DirHandleLike | null>(null);
+  const [history, setHistory] = useState<SavedDocument[]>([]);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState>(null);
+  const [cropPageId, setCropPageId] = useState<string | null>(null);
+  const [showGuide, setShowGuide] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [showTour, setShowTour] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('notour') === '1') return false;
+    return localStorage.getItem('deliscan_tour_done') !== '1';
+  });
+  const [deferredInstall, setDeferredInstall] = useState<BeforeInstallPromptEvent | null>(null);
+  const [toast, setToast] = useState<{ msg: string; tone?: 'ok' | 'info' | 'err' } | null>(null);
+
+  const activeCategory =
+    categories.find((c) => c.id === activeCategoryId) || categories[0] || DEFAULT_CATEGORIES[0];
+
+  const showToast = useCallback((msg: string, tone: 'ok' | 'info' | 'err' = 'info') => {
+    setToast({ msg, tone });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3200);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  // Persist categories & settings
+  useEffect(() => {
+    try {
+      localStorage.setItem('deliscan_categories_v1', JSON.stringify(categories));
+    } catch {
+      // ignore
+    }
+  }, [categories]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('deliscan_settings_v1', JSON.stringify(settings));
+    } catch {
+      // ignore
+    }
+  }, [settings]);
+
+  // Listen for PWA install prompt
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstall(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  // Load persisted folder handle on startup
+  useEffect(() => {
+    loadPersistedDirHandle().then((h) => {
+      if (h) setSaveDir(h);
+    });
+  }, []);
+
+  // Start real GK222 camera or Demo Mode
+  const startDemo = useCallback(
+    (kind: DemoDocKind = 'invoice') => {
+      stopStream(streamRef.current);
+      streamRef.current = null;
+      if (demoSimRef.current) demoSimRef.current.stop();
+      const sim = new DemoCameraSimulator(kind);
+      const stream = sim.start();
+      demoSimRef.current = sim;
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.play().catch(() => {});
+      }
+      setDemoDoc(kind);
+      setIsDemoMode(true);
+      setIsCameraActive(true);
+      setCameraError(null);
+      setCameraLabel('Demo Scanner Mat');
+      setCameraRes('1600×1200');
+    },
+    []
+  );
+
+  const connectCamera = useCallback(
+    async (preferredId?: string) => {
+      try {
+        if (demoSimRef.current) {
+          demoSimRef.current.stop();
+          demoSimRef.current = null;
+        }
+        stopStream(streamRef.current);
+        setIsDemoMode(false);
+        setCameraError(null);
+
+        // First enumerate; if labels are empty, request default stream to unlock labels
+        let found = await listCameras();
+        const targetId = preferredId || found[0]?.deviceId || undefined;
+        const { stream, width, height, deviceLabel } = await startCameraStream(
+          targetId,
+          settings.cameraResolution
+        );
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => {});
+        }
+        // Re-enumerate now that permission is granted so GK222 label is visible
+        found = await listCameras();
+        setCameras(found);
+        const activeTrack = stream.getVideoTracks()[0];
+        const activeId = activeTrack?.getSettings().deviceId || targetId || '';
+        setSelectedCameraId(activeId);
+        setCameraLabel(deviceLabel);
+        setCameraRes(`${width}×${height}`);
+        setIsCameraActive(true);
+      } catch (err) {
+        setIsCameraActive(false);
+        setCameraError(
+          err instanceof Error
+            ? err.message
+            : 'Could not open camera. Plug in Deli GK222 and allow camera permission.'
+        );
+      }
+    },
+    [settings.cameraResolution]
+  );
+
+  // Auto-init on mount (?demo=1 opens demo mat directly, otherwise connects GK222)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('demo') === '1') {
+      const kind = (params.get('doc') as DemoDocKind) || 'invoice';
+      startDemo(kind);
+    } else {
+      connectCamera();
+    }
+    return () => {
+      stopStream(streamRef.current);
+      if (demoSimRef.current) demoSimRef.current.stop();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Reconnect if camera resolution setting changes on live hardware
+  useEffect(() => {
+    if (isCameraActive && !isDemoMode && selectedCameraId) {
+      connectCamera(selectedCameraId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.cameraResolution]);
+
+  // Live Auto-Crop overlay polling (lightweight ~4Hz)
+  useEffect(() => {
+    if (!isCameraActive || !settings.autoCrop) {
+      setLiveQuad(null);
+      return;
+    }
+    const id = setInterval(() => {
+      const vid = videoRef.current;
+      if (!vid || vid.readyState < 2) return;
+      const detected = detectDocumentQuad(vid);
+      setLiveQuad(detected ? detected.quad : null);
+    }, 260);
+    return () => clearInterval(id);
+  }, [isCameraActive, settings.autoCrop]);
+
+  // Helper to process a raw canvas into a ScannedPage
+  const buildPageFromCanvas = useCallback(
+    async (
+      rawCanvas: HTMLCanvasElement,
+      opts?: { label?: string; skipQuadDetect?: boolean; forceFilter?: FilterMode }
+    ): Promise<ScannedPage> => {
+      const activeFilter = opts?.forceFilter ?? filter;
+      const detected =
+        settings.autoCrop && !opts?.skipQuadDetect ? detectDocumentQuad(rawCanvas) : null;
+      const quad = detected ? detected.quad : FULL_QUAD;
+
+      const warped = !isFullQuad(quad) ? perspectiveWarp(rawCanvas, quad, 2400) : rawCanvas;
+      const enhanced = enhanceDocument(warped, activeFilter);
+      const { dataUrl, width, height, sizeKb } = compressToJpeg(enhanced, compression);
+      const barcodes = await detectBarcodesAndQr(enhanced);
+
+      const page: ScannedPage = {
+        id: `pg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        createdAt: Date.now(),
+        rawDataUrl: rawCanvas.toDataURL('image/jpeg', 0.85),
+        processedDataUrl: dataUrl,
+        width,
+        height,
+        sizeKb,
+        quad,
+        filter: activeFilter,
+        compression,
+        rotation: 0,
+        barcodes: barcodes.length ? barcodes : undefined,
+        label: opts?.label,
+      };
+      return page;
+    },
+    [compression, filter, settings.autoCrop]
+  );
+
+  // Trigger AI Smart Naming on Page 1
+  const runAiSmartName = useCallback(
+    async (targetPage: ScannedPage) => {
+      if (!settings.geminiApiKey.trim()) {
+        showToast('Add your free Gemini API key in Settings to use AI Smart Naming.', 'info');
+        setShowSettings(true);
+        return;
+      }
+      setAiBusy(true);
+      try {
+        const res = await suggestNameAndCategoryWithGemini(
+          settings.geminiApiKey,
+          targetPage.processedDataUrl,
+          categories.map((c) => c.name)
+        );
+        setFilename(res.suggestedFilename);
+        setAiSummary(
+          res.totalAmount ? `${res.summary} (${res.totalAmount})` : res.summary
+        );
+        setAiSuggestedCategory(res.suggestedCategory);
+        showToast(`AI suggested: ${res.suggestedFilename}`, 'ok');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'AI naming failed.', 'err');
+      } finally {
+        setAiBusy(false);
+      }
+    },
+    [categories, settings.geminiApiKey, showToast]
+  );
+
+  // Core Capture Action
+  const captureNow = useCallback(async () => {
+    const vid = videoRef.current;
+    if (!vid || vid.readyState < 2 || isCapturing) return;
+    setIsCapturing(true);
+    setShutterFlash(true);
+    playStudioSound('capture', settings.soundEnabled);
+    setTimeout(() => setShutterFlash(false), 240);
+
+    try {
+      const frame = captureVideoFrame(vid, rotation, mirror, brightness, contrast);
+      const newPages: ScannedPage[] = [];
+
+      if (scanMode === 'id-card') {
+        const detected = settings.autoCrop ? detectDocumentQuad(frame) : null;
+        const cropped = detected ? perspectiveWarp(frame, detected.quad, 1200) : frame;
+        if (!idFrontCanvas) {
+          setIdFrontCanvas(cropped);
+          showToast('ID Front captured! Flip card over & capture Back.', 'info');
+          if (isDemoMode) demoSimRef.current?.nextPage();
+          setIsCapturing(false);
+          return;
+        } else {
+          const composed = composeIdCardPage(idFrontCanvas, cropped);
+          setIdFrontCanvas(null);
+          const pg = await buildPageFromCanvas(composed, {
+            label: 'ID F+B',
+            skipQuadDetect: true,
+          });
+          newPages.push(pg);
+        }
+      } else if (scanMode === 'multi-receipt') {
+        const splitReceipts = detectAndSplitMultipleReceipts(frame);
+        for (let i = 0; i < splitReceipts.length; i++) {
+          const pg = await buildPageFromCanvas(splitReceipts[i], {
+            label: splitReceipts.length > 1 ? `Receipt ${i + 1}` : undefined,
+            skipQuadDetect: true,
+          });
+          newPages.push(pg);
+        }
+      } else if (scanMode === 'book-split') {
+        const detected = settings.autoCrop ? detectDocumentQuad(frame) : null;
+        const flat = detected ? perspectiveWarp(frame, detected.quad, 2400) : frame;
+        const [left, right] = splitBookSpread(flat);
+        newPages.push(
+          await buildPageFromCanvas(left, { label: 'L', skipQuadDetect: true }),
+          await buildPageFromCanvas(right, { label: 'R', skipQuadDetect: true })
+        );
+      } else {
+        newPages.push(await buildPageFromCanvas(frame));
+      }
+
+      if (newPages.length > 0) {
+        const wasEmpty = pages.length === 0;
+        setPages((prev) => [...prev, ...newPages]);
+
+        // Barcode auto-naming
+        const firstCode = newPages.find((p) => p.barcodes?.length)?.barcodes?.[0];
+        if (firstCode && settings.barcodeAutoName && wasEmpty) {
+          setFilename((prev) => `${prev}_${firstCode.slice(0, 24)}`);
+        }
+
+        // Advance demo page number so continuous demo scans look distinct
+        if (isDemoMode) demoSimRef.current?.nextPage();
+
+        // Background offline OCR if enabled
+        if (settings.ocrEnabled) {
+          setOcrRunning(true);
+          for (const pg of newPages) {
+            runOfflineOcr(
+              pg.processedDataUrl,
+              pg.width,
+              pg.height,
+              settings.ocrLanguages,
+              (pct) => setOcrProgress(pct)
+            )
+              .then((ocr) => {
+                setPages((curr) =>
+                  curr.map((item) => (item.id === pg.id ? { ...item, ocr } : item))
+                );
+              })
+              .catch(() => {})
+              .finally(() => setOcrRunning(false));
+          }
+        }
+
+        // Optional Auto Gemini AI naming on first page
+        if (wasEmpty && settings.autoAiNaming && settings.geminiApiKey.trim()) {
+          runAiSmartName(newPages[0]);
+        }
+      }
+    } catch (err) {
+      playStudioSound('error', settings.soundEnabled);
+      showToast(err instanceof Error ? err.message : 'Capture failed.', 'err');
+    } finally {
+      setIsCapturing(false);
+    }
+  }, [
+    brightness,
+    buildPageFromCanvas,
+    contrast,
+    idFrontCanvas,
+    isCapturing,
+    isDemoMode,
+    mirror,
+    pages.length,
+    rotation,
+    runAiSmartName,
+    scanMode,
+    settings.autoAiNaming,
+    settings.autoCrop,
+    settings.barcodeAutoName,
+    settings.geminiApiKey,
+    settings.ocrEnabled,
+    settings.ocrLanguages,
+    settings.soundEnabled,
+    showToast,
+  ]);
+
+  // Continuous Scanning Loops (Auto-Detect Motion + Interval Timer)
+  useEffect(() => {
+    if (!isCameraActive || !isContinuousRunning) {
+      setMotionState('idle');
+      setMotionProgress(0);
+      setTimerCountdown(null);
+      return;
+    }
+
+    if (triggerMode === 'auto') {
+      motionDetectorRef.current.reset();
+      const id = setInterval(() => {
+        const vid = videoRef.current;
+        if (!vid || vid.readyState < 2 || isCapturing) return;
+        const res = motionDetectorRef.current.step(
+          vid,
+          settings.motionSensitivity,
+          settings.settleDelayMs
+        );
+        setMotionState(res.state);
+        setMotionProgress(res.progress);
+        if (res.shouldCapture) {
+          captureNow();
+        }
+      }, 140);
+      return () => clearInterval(id);
+    }
+
+    if (triggerMode === 'timer') {
+      let remaining = settings.timerIntervalSec;
+      setTimerCountdown(remaining);
+      const id = setInterval(() => {
+        remaining -= 1;
+        if (remaining <= 0) {
+          captureNow();
+          remaining = settings.timerIntervalSec;
+        }
+        setTimerCountdown(remaining);
+      }, 1000);
+      return () => clearInterval(id);
+    }
+  }, [
+    captureNow,
+    isCameraActive,
+    isCapturing,
+    isContinuousRunning,
+    settings.motionSensitivity,
+    settings.settleDelayMs,
+    settings.timerIntervalSec,
+    triggerMode,
+  ]);
+
+  // Finalize & Save Current Batch PDF
+  const saveCurrentBatch = useCallback(
+    async (
+      overridePages?: ScannedPage[],
+      overrideCategory?: Category,
+      overrideFilename?: string
+    ): Promise<boolean> => {
+      const targetPages = overridePages ?? pages;
+      const targetCat = overrideCategory ?? activeCategory;
+      const targetName = overrideFilename ?? filename;
+      if (targetPages.length === 0) return false;
+
+      setIsSaving(true);
+      try {
+        const { pdfBytes, sizeKb } = await buildSearchablePdf(targetPages, targetName);
+        const { savedToFolder, finalFilename, blobUrl } = await savePdfToCategoryFolder(
+          saveDir,
+          targetCat.name,
+          targetName,
+          pdfBytes
+        );
+
+        const ocrSnippet = targetPages
+          .map((p) => p.ocr?.text || '')
+          .filter(Boolean)
+          .join(' ')
+          .slice(0, 220);
+
+        const savedDoc: SavedDocument = {
+          id: `doc_${Date.now()}`,
+          filename: finalFilename,
+          categoryId: targetCat.id,
+          categoryName: targetCat.name,
+          categoryColor: targetCat.color,
+          pageCount: targetPages.length,
+          sizeKb,
+          savedAt: Date.now(),
+          savedToFolder,
+          ocrSnippet: ocrSnippet || undefined,
+          pdfBlobUrl: blobUrl,
+        };
+        setHistory((prev) => [savedDoc, ...prev]);
+        playStudioSound('save', settings.soundEnabled);
+
+        if (!overridePages) {
+          const nextSeq = docSeq + 1;
+          setDocSeq(nextSeq);
+          setPages([]);
+          setAiSummary(null);
+          setAiSuggestedCategory(null);
+          setFilename(makeDefaultFilename(targetCat.name, settings.filenamePattern, nextSeq));
+        }
+
+        showToast(
+          savedToFolder
+            ? `Saved "${targetCat.name}/${finalFilename}" (${targetPages.length} pg · ${sizeKb} KB)`
+            : `Downloaded "${finalFilename}" (${targetPages.length} pg · ${sizeKb} KB)`,
+          'ok'
+        );
+        return true;
+      } catch (err) {
+        playStudioSound('error', settings.soundEnabled);
+        showToast(err instanceof Error ? err.message : 'Failed to save PDF.', 'err');
+        return false;
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [
+      activeCategory,
+      docSeq,
+      filename,
+      pages,
+      saveDir,
+      settings.filenamePattern,
+      settings.soundEnabled,
+      showToast,
+    ]
+  );
+
+  // Switch Category: auto-saves current unsaved batch into old category first!
+  const handleSelectCategory = useCallback(
+    async (newCatId: string) => {
+      const nextCat = categories.find((c) => c.id === newCatId);
+      if (!nextCat) return;
+      if (newCatId === activeCategoryId) return;
+
+      if (pages.length > 0) {
+        await saveCurrentBatch();
+      }
+      playStudioSound('switch', settings.soundEnabled);
+      setActiveCategoryId(newCatId);
+      setAiSummary(null);
+      setAiSuggestedCategory(null);
+      setFilename(makeDefaultFilename(nextCat.name, settings.filenamePattern, docSeq + 1));
+      showToast(`Switched category → ${nextCat.name}`, 'info');
+    },
+    [
+      activeCategoryId,
+      categories,
+      docSeq,
+      pages.length,
+      saveCurrentBatch,
+      settings.filenamePattern,
+      settings.soundEnabled,
+      showToast,
+    ]
+  );
+
+  const handleAddCategory = useCallback(
+    async (name: string, color?: string) => {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      const newCat: Category = {
+        id: `cat_${Date.now()}`,
+        name: trimmed,
+        color: color || CAT_COLORS[categories.length % CAT_COLORS.length],
+      };
+      setCategories((prev) => [...prev, newCat]);
+      if (pages.length > 0) {
+        await saveCurrentBatch();
+      }
+      setActiveCategoryId(newCat.id);
+      setFilename(makeDefaultFilename(newCat.name, settings.filenamePattern, docSeq + 1));
+      showToast(`Added & switched to "${newCat.name}"`, 'ok');
+    },
+    [categories.length, docSeq, pages.length, saveCurrentBatch, settings.filenamePattern, showToast]
+  );
+
+  // Move single scanned page thumbnail to another category (saves it cleanly as its own PDF in target category)
+  const handleMovePageToCategory = useCallback(
+    async (pageId: string, targetCatId: string) => {
+      const pg = pages.find((p) => p.id === pageId);
+      const targetCat = categories.find((c) => c.id === targetCatId);
+      if (!pg || !targetCat) return;
+      const moveName = makeDefaultFilename(targetCat.name, settings.filenamePattern, docSeq + 1);
+      await saveCurrentBatch([pg], targetCat, moveName);
+      setPages((prev) => prev.filter((p) => p.id !== pageId));
+      setDocSeq((s) => s + 1);
+    },
+    [categories, docSeq, pages, saveCurrentBatch, settings.filenamePattern]
+  );
+
+  // Re-process a single page (crop / filter / rotate)
+  const reprocessPage = useCallback(
+    async (
+      pageId: string,
+      updates: { quad?: QuadPoints; filter?: FilterMode; rotation?: 0 | 90 | 180 | 270 }
+    ) => {
+      const target = pages.find((p) => p.id === pageId);
+      if (!target) return;
+      const nextQuad = updates.quad ?? target.quad;
+      const nextFilter = updates.filter ?? target.filter;
+      const nextRot = updates.rotation ?? target.rotation;
+
+      const rawCanvas = await dataUrlToCanvas(target.rawDataUrl);
+      const warped = !isFullQuad(nextQuad) ? perspectiveWarp(rawCanvas, nextQuad, 2400) : rawCanvas;
+      const rotated = rotateCanvas(warped, nextRot);
+      const enhanced = enhanceDocument(rotated, nextFilter);
+      const { dataUrl, width, height, sizeKb } = compressToJpeg(enhanced, target.compression);
+
+      setPages((prev) =>
+        prev.map((p) =>
+          p.id === pageId
+            ? {
+                ...p,
+                quad: nextQuad,
+                filter: nextFilter,
+                rotation: nextRot,
+                processedDataUrl: dataUrl,
+                width,
+                height,
+                sizeKb,
+              }
+            : p
+        )
+      );
+      showToast('Updated page crop & enhancement.', 'ok');
+    },
+    [pages, showToast]
+  );
+
+  const handleOcrSinglePage = useCallback(
+    async (pageId: string) => {
+      const target = pages.find((p) => p.id === pageId);
+      if (!target) return;
+      setOcrRunning(true);
+      showToast('Running offline OCR on page...', 'info');
+      try {
+        const ocr = await runOfflineOcr(
+          target.processedDataUrl,
+          target.width,
+          target.height,
+          settings.ocrLanguages,
+          (pct) => setOcrProgress(pct)
+        );
+        setPages((prev) => prev.map((p) => (p.id === pageId ? { ...p, ocr } : p)));
+        if (ocr.text) {
+          await navigator.clipboard?.writeText(ocr.text).catch(() => {});
+          showToast(`OCR complete (${ocr.words.length} words copied to clipboard)`, 'ok');
+        } else {
+          showToast('OCR complete (no readable text detected).', 'info');
+        }
+      } catch {
+        showToast('OCR failed on this page.', 'err');
+      } finally {
+        setOcrRunning(false);
+      }
+    },
+    [pages, settings.ocrLanguages, showToast]
+  );
+
+  // Global Keyboard Shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (showGuide || showSettings || showHistory || cropPageId) return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (triggerMode === 'manual') captureNow();
+        else setIsContinuousRunning((v) => !v);
+      } else if (e.key === 'Enter' && pages.length > 0) {
+        e.preventDefault();
+        saveCurrentBatch();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && pages.length > 0) {
+        e.preventDefault();
+        setPages((prev) => prev.slice(0, -1));
+        showToast('Undid last scanned page.', 'info');
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && /^[1-9]$/.test(e.key)) {
+        const idx = Number(e.key) - 1;
+        if (categories[idx]) {
+          handleSelectCategory(categories[idx].id);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    captureNow,
+    categories,
+    cropPageId,
+    handleSelectCategory,
+    pages.length,
+    saveCurrentBatch,
+    showGuide,
+    showHistory,
+    showSettings,
+    showToast,
+    triggerMode,
+  ]);
+
+  const handlePickFolder = async () => {
+    const dir = await pickSaveDirectory();
+    if (dir) {
+      setSaveDir(dir);
+      showToast(`Connected "${dir.name}/" — category subfolders will auto-save here!`, 'ok');
+    } else {
+      showToast('Folder picker requires Chrome or Edge. PDFs will download directly instead.', 'info');
+    }
+  };
+
+  const handleInstallPwa = async () => {
+    if (!deferredInstall) return;
+    await deferredInstall.prompt();
+    const res = await deferredInstall.userChoice;
+    if (res.outcome === 'accepted') {
+      setDeferredInstall(null);
+      showToast('DeliScan Studio installed as Desktop App!', 'ok');
+    }
+  };
+
+  const cropPage = pages.find((p) => p.id === cropPageId) || null;
+
+  return (
+    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#F7F7F5] text-[#14171A]">
+      <Header
+        cameraLabel={cameraLabel}
+        cameraRes={cameraRes}
+        isDemoMode={isDemoMode}
+        isCameraActive={isCameraActive}
+        saveFolderName={saveDir?.name || null}
+        canInstallPwa={Boolean(deferredInstall)}
+        historyCount={history.length}
+        onPickFolder={handlePickFolder}
+        onOpenGuide={() => setShowGuide(true)}
+        onStartTour={() => setShowTour(true)}
+        onInstallPwa={handleInstallPwa}
+        onOpenHistory={() => setShowHistory(true)}
+        onOpenSettings={() => setShowSettings(true)}
+      />
+
+      <main className="flex-1 min-h-0 flex overflow-hidden">
+        <ScannerStage
+          videoRef={videoRef}
+          cameras={cameras}
+          selectedCameraId={selectedCameraId}
+          isCameraActive={isCameraActive}
+          cameraError={cameraError}
+          isDemoMode={isDemoMode}
+          demoDoc={demoDoc}
+          rotation={rotation}
+          mirror={mirror}
+          brightness={brightness}
+          contrast={contrast}
+          autoCrop={settings.autoCrop}
+          soundEnabled={settings.soundEnabled}
+          liveQuad={liveQuad}
+          triggerMode={triggerMode}
+          isContinuousRunning={isContinuousRunning}
+          motionState={motionState}
+          motionProgress={motionProgress}
+          timerCountdown={timerCountdown}
+          timerIntervalSec={settings.timerIntervalSec}
+          scanMode={scanMode}
+          idFrontPending={Boolean(idFrontCanvas)}
+          filter={filter}
+          compression={compression}
+          activeCategoryName={activeCategory.name}
+          activeCategoryColor={activeCategory.color}
+          shutterFlash={shutterFlash}
+          isCapturing={isCapturing}
+          onSelectCamera={(id) => connectCamera(id)}
+          onRefreshCameras={() => connectCamera(selectedCameraId || undefined)}
+          onStartDemo={() => startDemo(demoDoc)}
+          onChangeDemoDoc={(kind) => {
+            setDemoDoc(kind);
+            demoSimRef.current?.setDoc(kind, 1);
+          }}
+          onRotate={() => setRotation((r) => ((r + 90) % 360) as 0 | 90 | 180 | 270)}
+          onToggleMirror={() => setMirror((m) => !m)}
+          onChangeBrightness={setBrightness}
+          onChangeContrast={setContrast}
+          onToggleAutoCrop={() => setSettings((s) => ({ ...s, autoCrop: !s.autoCrop }))}
+          onToggleSound={() => setSettings((s) => ({ ...s, soundEnabled: !s.soundEnabled }))}
+          onChangeTriggerMode={(mode) => {
+            setTriggerMode(mode);
+            setIsContinuousRunning(mode !== 'manual');
+          }}
+          onChangeTimerSec={(sec) => setSettings((s) => ({ ...s, timerIntervalSec: sec }))}
+          onPrimaryAction={() => {
+            if (triggerMode === 'manual') captureNow();
+            else setIsContinuousRunning((v) => !v);
+          }}
+          onChangeScanMode={(m) => {
+            setScanMode(m);
+            setIdFrontCanvas(null);
+            if (isDemoMode) {
+              const demoMap: Record<ScanMode, DemoDocKind> = {
+                standard: 'invoice',
+                'id-card': 'id-card',
+                'multi-receipt': 'multi-receipt',
+                'book-split': 'book',
+              };
+              setDemoDoc(demoMap[m]);
+              demoSimRef.current?.setDoc(demoMap[m], 1);
+            }
+          }}
+          onCancelIdPending={() => setIdFrontCanvas(null)}
+          onChangeFilter={setFilter}
+          onChangeCompression={setCompression}
+          onCanvasContextMenu={(e) => {
+            e.preventDefault();
+            setContextMenu({ type: 'canvas', x: e.clientX, y: e.clientY });
+          }}
+          onCanvasLeftClick={captureNow}
+        />
+
+        <BatchPanel
+          activeCategory={activeCategory}
+          categories={categories}
+          pages={pages}
+          filename={filename}
+          ocrEnabled={settings.ocrEnabled}
+          ocrRunning={ocrRunning}
+          ocrProgress={ocrProgress}
+          aiBusy={aiBusy}
+          hasGeminiKey={Boolean(settings.geminiApiKey.trim())}
+          isSaving={isSaving}
+          aiSummary={aiSummary}
+          aiSuggestedCategory={aiSuggestedCategory}
+          onChangeFilename={setFilename}
+          onSelectCategory={handleSelectCategory}
+          onToggleOcr={() => setSettings((s) => ({ ...s, ocrEnabled: !s.ocrEnabled }))}
+          onTriggerAiName={() => pages[0] && runAiSmartName(pages[0])}
+          onAcceptAiCategory={(catName) => {
+            const match = categories.find((c) => c.name.toLowerCase() === catName.toLowerCase());
+            if (match) handleSelectCategory(match.id);
+          }}
+          onMovePageOrder={(idx, dir) => {
+            setPages((prev) => {
+              const next = [...prev];
+              const targetIdx = idx + dir;
+              if (targetIdx < 0 || targetIdx >= next.length) return prev;
+              [next[idx], next[targetIdx]] = [next[targetIdx], next[idx]];
+              return next;
+            });
+          }}
+          onCropPage={(id) => setCropPageId(id)}
+          onPageContextMenu={(e, pageId) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setContextMenu({ type: 'page', x: e.clientX, y: e.clientY, pageId });
+          }}
+          onSaveBatch={() => saveCurrentBatch()}
+          onClearBatch={() => {
+            setPages([]);
+            setAiSummary(null);
+            setAiSuggestedCategory(null);
+            showToast('Cleared current unsaved batch.', 'info');
+          }}
+        />
+      </main>
+
+      {/* Smart Right-Click Context Menu */}
+      <ContextMenu
+        menu={contextMenu}
+        categories={categories}
+        activeCategoryId={activeCategory.id}
+        batchCount={pages.length}
+        isAutoRunning={isContinuousRunning}
+        scanMode={scanMode}
+        onClose={() => setContextMenu(null)}
+        onSelectCategory={handleSelectCategory}
+        onAddCategory={(name) => handleAddCategory(name)}
+        onStartNewDoc={() => saveCurrentBatch()}
+        onUndoLastPage={() => {
+          setPages((prev) => prev.slice(0, -1));
+          showToast('Removed last scanned page.', 'info');
+        }}
+        onToggleContinuous={() => {
+          if (triggerMode === 'manual') {
+            setTriggerMode('auto');
+            setIsContinuousRunning(true);
+          } else {
+            setIsContinuousRunning((v) => !v);
+          }
+        }}
+        onRotateCamera={() => setRotation((r) => ((r + 90) % 360) as 0 | 90 | 180 | 270)}
+        onChangeScanMode={(m) => {
+          setScanMode(m);
+          setIdFrontCanvas(null);
+        }}
+        onMovePageToCategory={handleMovePageToCategory}
+        onCropPage={(id) => setCropPageId(id)}
+        onChangePageFilter={(id, f) => reprocessPage(id, { filter: f })}
+        onRotatePage={(id) => {
+          const pg = pages.find((p) => p.id === id);
+          if (pg) reprocessPage(id, { rotation: ((pg.rotation + 90) % 360) as 0 | 90 | 180 | 270 });
+        }}
+        onOcrPage={handleOcrSinglePage}
+        onDeletePage={(id) => {
+          setPages((prev) => prev.filter((p) => p.id !== id));
+          showToast('Deleted page.', 'info');
+        }}
+      />
+
+      {/* Modals & Interactive Welcome Tour */}
+      <CropModal
+        page={cropPage}
+        onClose={() => setCropPageId(null)}
+        onApply={(pageId, quad) => reprocessPage(pageId, { quad })}
+      />
+
+      <WelcomeTour
+        open={showTour}
+        onClose={() => {
+          setShowTour(false);
+          try {
+            localStorage.setItem('deliscan_tour_done', '1');
+          } catch {
+            // ignore
+          }
+        }}
+        onOpenGuide={() => setShowGuide(true)}
+      />
+
+      <GuideModal
+        open={showGuide}
+        canInstallPwa={Boolean(deferredInstall)}
+        onClose={() => setShowGuide(false)}
+        onInstallPwa={handleInstallPwa}
+        onStartTour={() => setShowTour(true)}
+      />
+
+      <SettingsModal
+        open={showSettings}
+        settings={settings}
+        categories={categories}
+        onClose={() => setShowSettings(false)}
+        onUpdateSettings={(patch) => setSettings((prev) => ({ ...prev, ...patch }))}
+        onAddCategory={(name, color) => handleAddCategory(name, color)}
+        onDeleteCategory={(id) => {
+          setCategories((prev) => {
+            const next = prev.filter((c) => c.id !== id);
+            if (activeCategoryId === id && next[0]) setActiveCategoryId(next[0].id);
+            return next;
+          });
+        }}
+        onRenameCategory={(id, name) => {
+          setCategories((prev) => prev.map((c) => (c.id === id ? { ...c, name } : c)));
+        }}
+      />
+
+      <HistoryModal
+        open={showHistory}
+        items={history}
+        onClose={() => setShowHistory(false)}
+        onCopyText={(txt) => {
+          navigator.clipboard?.writeText(txt).catch(() => {});
+          showToast('Copied OCR text to clipboard.', 'ok');
+        }}
+      />
+
+      {/* Non-blocking Floating Status Toast */}
+      {toast && (
+        <div
+          className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full shadow-xl text-[12.5px] font-medium border flex items-center gap-2 transition-all ${
+            toast.tone === 'ok'
+              ? 'bg-[#14171A] text-white border-[#2F855A]'
+              : toast.tone === 'err'
+                ? 'bg-[#B82C20] text-white border-[#F4C7C3]'
+                : 'bg-[#14171A] text-white border-white/15'
+          }`}
+        >
+          <span>{toast.msg}</span>
+        </div>
+      )}
+    </div>
+  );
+}
