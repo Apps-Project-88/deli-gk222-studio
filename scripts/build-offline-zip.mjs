@@ -33,6 +33,35 @@ function addDirRecursive(baseDir, relPrefix) {
 
 addDirRecursive(DIST_DIR, 'app');
 
+// Also include standalone GK222 Hardware Light Bridge PowerShell script for Windows
+const psBridgePath = path.resolve('scripts/gk222-light-bridge.ps1');
+if (fs.existsSync(psBridgePath)) {
+  const psContent = fs.readFileSync(psBridgePath, 'utf-8');
+  zip.file('gk222-light-bridge.ps1', psContent);
+
+  // Also emit self-contained 1-click public/downloads/GK222-Light-Bridge.bat for online website users
+  const b64 = Buffer.from(psContent, 'utf8').toString('base64');
+  const standaloneBat = `@echo off
+setlocal
+title DeliScan Studio - GK222 Hardware Light Bridge
+echo =========================================================
+echo   DeliScan Studio - GK222 Hardware Light Bridge
+echo   Enables direct Hardware LED ON/OFF & Light Controls
+echo   on https://www.docscanner.labbwork.com/
+echo   Keep this window minimized while scanning.
+echo =========================================================
+echo.
+set "PSFILE=%TEMP%\\gk222-light-bridge.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "[IO.File]::WriteAllBytes('%PSFILE%', [Convert]::FromBase64String('${b64}'))"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%PSFILE%"
+pause
+`;
+  fs.mkdirSync(PUBLIC_DL_DIR, { recursive: true });
+  fs.mkdirSync(DIST_DL_DIR, { recursive: true });
+  fs.writeFileSync(path.join(PUBLIC_DL_DIR, 'GK222-Light-Bridge.bat'), standaloneBat.replace(/\r?\n/g, '\r\n'));
+  fs.writeFileSync(path.join(DIST_DL_DIR, 'GK222-Light-Bridge.bat'), standaloneBat.replace(/\r?\n/g, '\r\n'));
+}
+
 const START_WINDOWS_BAT = `@echo off
 setlocal
 title DeliScan Studio (GK222) - Local Offline Server
@@ -45,6 +74,11 @@ echo   Starting local offline server on http://localhost:%PORT%
 echo   Keep this window open while scanning.
 echo =====================================================
 echo.
+
+REM Auto-start GK222 Hardware Light Bridge in background window
+if exist "%~dp0gk222-light-bridge.ps1" (
+  start "GK222 Light Bridge" /min powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0gk222-light-bridge.ps1"
+)
 
 start "" "http://localhost:%PORT%"
 

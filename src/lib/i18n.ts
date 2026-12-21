@@ -11,9 +11,29 @@ export interface Strings {
   tour: string;
   installApp: string;
   history: string;
+  settingsLabel: string;
   settingsTitle: string;
 
   // Scanner Stage HUD
+  rotateLabel: string;
+  soundOn: string;
+  soundMuted: string;
+  cameraLabelBtn: string;
+  ledOn: string;
+  ledOff: string;
+  hardwareLightTitle: string;
+  levelOff: string;
+  levelLow: string;
+  levelMed: string;
+  levelHigh: string;
+  gainBoost: string;
+  bridgeConnected: string;
+  bridgeDownloadBtn: string;
+  bridgeReconnect: string;
+  clearBtn: string;
+  copyOcrBtn: string;
+  cropBtn: string;
+  menuBtn: string;
   rightClickToSwitch: string;
   demoInvoice: string;
   demoReceipt: string;
@@ -175,6 +195,35 @@ export interface Strings {
   watchVideo: string;
   startScanning: string;
   tourSteps: Array<{ target: string; title: string; body: string; tip?: string }>;
+  tips: {
+    autoTurn: string;
+    manual: string;
+    timer: string;
+    primaryManual: string;
+    primaryRunning: string;
+    primaryStart: string;
+    docMode: string;
+    idMode: string;
+    multiReceiptMode: string;
+    bookMode: string;
+    filterSelect: string;
+    sizeSelect: string;
+    ledToggle: string;
+    lightPanel: string;
+    rotateBtn: string;
+    autoCropBtn: string;
+    soundBtn: string;
+    cameraBtn: string;
+    saveFolder: string;
+    videoGuide: string;
+    tour: string;
+    langSwitch: string;
+    history: string;
+    settings: string;
+    aiSmartName: string;
+    clearBatch: string;
+    savePdf: string;
+  };
 }
 
 const EN: Strings = {
@@ -187,8 +236,28 @@ const EN: Strings = {
   tour: 'Tour',
   installApp: 'Install App',
   history: 'History',
+  settingsLabel: 'Settings',
   settingsTitle: 'Scanner & AI Settings',
 
+  rotateLabel: 'Rotate',
+  soundOn: 'Sound ON',
+  soundMuted: 'Muted',
+  cameraLabelBtn: 'Camera',
+  ledOn: 'LED ON',
+  ledOff: 'LED OFF',
+  hardwareLightTitle: 'GK222 Hardware Light',
+  levelOff: 'Off',
+  levelLow: 'Low',
+  levelMed: 'Med',
+  levelHigh: 'High',
+  gainBoost: 'Hardware Gain (Low-Light Boost)',
+  bridgeConnected: 'GK222 Hardware Bridge Live',
+  bridgeDownloadBtn: 'Download Hardware Light Helper (.bat)',
+  bridgeReconnect: 'Reconnect',
+  clearBtn: 'Clear',
+  copyOcrBtn: 'Copy OCR',
+  cropBtn: 'Crop',
+  menuBtn: 'Menu',
   rightClickToSwitch: 'Right-Click to switch',
   demoInvoice: 'Invoice',
   demoReceipt: 'Receipt',
@@ -398,6 +467,35 @@ const EN: Strings = {
       body: 'Turn on Offline OCR (English, Malay & Chinese) for searchable PDFs, or paste your Gemini API key in Settings for 1-click AI Smart Naming. Ready to watch the quick guide?',
     },
   ],
+  tips: {
+    autoTurn: 'Hands-free continuous scan: flip a page, move your hand away, and it snaps automatically once still.',
+    manual: 'Manual mode: scan only when you left-click the camera display, click Scan Page, or press Spacebar.',
+    timer: 'Interval Timer: automatically scans a page every 2s, 3s, or 5s continuously until you pause.',
+    primaryManual: 'Capture the current page into your active category batch (shortcut: Spacebar or Left-Click).',
+    primaryRunning: 'Pause automatic continuous scanning right now so you can arrange pages.',
+    primaryStart: 'Start hands-free continuous scanning using the selected Auto-Turn or Timer mode.',
+    docMode: 'Standard single-page document mode with automatic edge crop and perspective straighten.',
+    idMode: '2-step ID Card mode: scan Front, flip card, scan Back — combines both neatly onto 1 A4 page.',
+    multiReceiptMode: 'Place 2 or more small receipts on the dark mat and auto-split them into separate pages in 1 scan.',
+    bookMode: 'Open 2-page Book mode: splits Left & Right pages with auto curve flattening and spine shadow removal.',
+    filterSelect: 'Choose image cleanup: Crisp White whitens dark shadows, B&W Copy makes super crisp tiny receipts.',
+    sizeSelect: 'Control print & view resolution: Petty Receipt (~46 KB/page) saves huge storage space.',
+    ledToggle: 'Turn the GK222 Hardware LED fill light ON or OFF directly.',
+    lightPanel: 'Open live Light & Exposure controls: presets, hardware LED levels, exposure, brightness, white balance & anti-glare.',
+    rotateBtn: 'Rotate the live camera display by 90° (useful when switching portrait vs landscape documents).',
+    autoCropBtn: 'Automatically detects paper edges on the dark GK222 mat and straightens tilted pages.',
+    soundBtn: 'Toggle the camera shutter click and save confirmation chime on or off.',
+    cameraBtn: 'Switch between your Deli GK222 USB camera, webcam, or Demo Scanner Mat, and toggle Mirror Flip.',
+    saveFolder: 'Pick a local folder once — every category automatically saves multi-page PDFs into its own subfolder.',
+    videoGuide: 'Watch the narrated Explainer Video with English subtitles or download the Windows/Mac Offline ZIP.',
+    tour: 'Replay the 7-step interactive Welcome Tour highlighting every scanner feature.',
+    langSwitch: 'Switch interface instantly between English (EN) and natural KL/Bangsar Malay (BM).',
+    history: 'View all PDFs saved in this session, copy OCR text, or export everything as a ZIP.',
+    settings: 'Manage document categories, OCR languages (EN/BM/ZH), Gemini AI API key & auto-scan sensitivity.',
+    aiSmartName: 'Use your Gemini API key to read Page 1 and auto-suggest a clean filename and category.',
+    clearBatch: 'Discard all unsaved pages currently sitting in the active batch queue.',
+    savePdf: 'Combine all queued pages into a compact searchable PDF and save to the active category folder (Enter).',
+  },
 };
 
 // Natural KL / Bangsar everyday office Malay — keeps natural English tech terms
@@ -412,8 +510,28 @@ const BM: Strings = {
   tour: 'Tour',
   installApp: 'Install App',
   history: 'History',
+  settingsLabel: 'Settings',
   settingsTitle: 'Settings Scanner & AI',
 
+  rotateLabel: 'Rotate',
+  soundOn: 'Sound ON',
+  soundMuted: 'Mute',
+  cameraLabelBtn: 'Camera',
+  ledOn: 'LED ON',
+  ledOff: 'LED OFF',
+  hardwareLightTitle: 'Lampu Hardware GK222',
+  levelOff: 'Off',
+  levelLow: 'Low',
+  levelMed: 'Med',
+  levelHigh: 'High',
+  gainBoost: 'Hardware Gain (Boost Gelap)',
+  bridgeConnected: 'GK222 Hardware Bridge Live',
+  bridgeDownloadBtn: 'Download Helper Lampu GK222 (.bat)',
+  bridgeReconnect: 'Reconnect',
+  clearBtn: 'Clear',
+  copyOcrBtn: 'Copy OCR',
+  cropBtn: 'Crop',
+  menuBtn: 'Menu',
   rightClickToSwitch: 'Right-Click untuk tukar',
   demoInvoice: 'Invoice',
   demoReceipt: 'Receipt',
@@ -623,6 +741,35 @@ const BM: Strings = {
       body: 'On Offline OCR (English, BM & Chinese) untuk searchable PDF, atau letak Gemini API key dalam Settings untuk 1-click AI Smart Name. Jom tengok video guide!',
     },
   ],
+  tips: {
+    autoTurn: 'Continuous scan automatik: selak page, alih tangan, bila stabil dia terus auto-snap sendiri.',
+    manual: 'Manual mode: scan bila anda left-click display camera, tekan Scan Page, atau tekan Spacebar.',
+    timer: 'Timer mode: auto-scan setiap 2s, 3s, atau 5s secara berterusan sampai anda tekan Pause.',
+    primaryManual: 'Scan page sekarang masuk ke batch category aktif (shortcut: Spacebar atau Left-Click mouse).',
+    primaryRunning: 'Pause continuous scan buat sementara kalau nak susun atau betulkan dokumen dulu.',
+    primaryStart: 'Mula continuous scan automatik ikut mode Auto-Turn atau Timer yang dipilih.',
+    docMode: 'Mode dokumen biasa (1 page) dengan auto-crop dan luruskan kertas senget.',
+    idMode: 'Mode Kad ID (2 step): scan Depan, terbalikkan kad, scan Belakang — gabung cantik dalam 1 page A4.',
+    multiReceiptMode: 'Letak 2 atau lebih petty receipt atas mat hitam — auto-split jadi page berasingan dalam 1 snap.',
+    bookMode: 'Mode Buku: potong page Kiri & Kanan automatik dengan Curve Auto-Fix dan buang bayang tengah.',
+    filterSelect: 'Pilih filter: Crisp White putihkan background gelap, B&W Copy buat resit super sharp & ringan.',
+    sizeSelect: 'Control saiz file: Petty Receipt (~46 KB/page) cukup clear untuk view & print tanpa makan space.',
+    ledToggle: 'On atau Off lampu LED hardware Deli GK222 terus dari sini.',
+    lightPanel: 'Buka Light & Exposure control: preset lampu, level LED, exposure, brightness, white balance & anti-glare.',
+    rotateBtn: 'Pusing display camera 90° (senang kalau nak tukar portrait / landscape).',
+    autoCropBtn: 'Auto-detect tepi kertas atas mat hitam GK222 dan luruskan kertas senget secara automatik.',
+    soundBtn: 'On atau Mute bunyi shutter camera dan bunyi confirm bila PDF dah save.',
+    cameraBtn: 'Tukar antara camera Deli GK222, webcam lain, atau Demo Mat, dan on/off Mirror Flip.',
+    saveFolder: 'Pilih folder simpanan sekali je — setiap category auto-save PDF masuk subfolder masing-masing.',
+    videoGuide: 'Tengok Explainer Video (ada voiceover + subtitle) atau download Offline ZIP untuk Windows & Mac.',
+    tour: 'Ulang Welcome Tour 7-step untuk tengok fungsi setiap button.',
+    langSwitch: 'Tukar bahasa website antara English (EN) dan Malay santai (BM).',
+    history: 'Tengok semua PDF yang dah save sesi ni, copy text OCR, atau export semua dalam ZIP.',
+    settings: 'Urus category dokumen, bahasa OCR (EN/BM/ZH), Gemini AI API key & sensitiviti auto-scan.',
+    aiSmartName: 'Guna Gemini API key anda untuk baca Page 1 dan cadang nama file + category secara automatik.',
+    clearBatch: 'Buang semua page yang belum save dalam queue sekarang.',
+    savePdf: 'Confirm & gabung semua page dalam queue jadi 1 PDF dan save masuk folder category aktif (Enter).',
+  },
 };
 
 export function getStrings(lang: Lang): Strings {

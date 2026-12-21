@@ -45,7 +45,11 @@ import {
   DEFAULT_LIGHTING,
   EMPTY_LIGHT_CAPS,
   LIGHTING_PRESETS,
+  probeHardwareBridge,
   probeTrackLightCapabilities,
+  setHardwareLed,
+  syncHardwareBridgeLight,
+  type HardwareBridgeStatus,
   type HardwareLightCapabilities,
 } from './lib/lighting';
 import { detectBarcodesAndQr, runOfflineOcr } from './lib/ocr';
@@ -160,6 +164,13 @@ export default function App() {
     ...loadJson('deliscan_lighting_v1', {}),
   }));
   const [lightCaps, setLightCaps] = useState<HardwareLightCapabilities>(EMPTY_LIGHT_CAPS);
+  const [hwBridge, setHwBridge] = useState<HardwareBridgeStatus>({
+    available: false,
+    connected: false,
+    device: '',
+    ledOn: true,
+    ledLevel: 2,
+  });
   const [liveQuad, setLiveQuad] = useState<QuadPoints | null>(null);
 
   // Scanning workflow state
@@ -254,14 +265,37 @@ export default function App() {
     }
   }, [lighting]);
 
+  // Auto-detect local GK222 Hardware Light Bridge on startup
+  const refreshHwBridge = useCallback(async () => {
+    const st = await probeHardwareBridge();
+    setHwBridge(st);
+    if (st.connected) {
+      setLighting((prev) => ({
+        ...prev,
+        hardwareLedOn: st.ledOn,
+        hardwareLedLevel: st.ledLevel,
+      }));
+    }
+    return st;
+  }, []);
+
+  useEffect(() => {
+    refreshHwBridge();
+  }, [refreshHwBridge]);
+
   // Apply hardware GK222 lighting constraints smoothly (60ms debounce)
   useEffect(() => {
-    if (!isCameraActive || isDemoMode || !lightCaps.hasHardwareControls) return;
+    if (!isCameraActive || isDemoMode) return;
     const t = setTimeout(() => {
-      applyTrackLighting(streamRef.current, lighting, lightCaps);
+      if (lightCaps.hasHardwareControls) {
+        applyTrackLighting(streamRef.current, lighting, lightCaps);
+      }
+      if (hwBridge.connected) {
+        syncHardwareBridgeLight(lighting);
+      }
     }, 60);
     return () => clearTimeout(t);
-  }, [isCameraActive, isDemoMode, lightCaps, lighting]);
+  }, [hwBridge.connected, isCameraActive, isDemoMode, lightCaps, lighting]);
 
   // Listen for PWA install prompt
   useEffect(() => {
@@ -951,6 +985,7 @@ export default function App() {
           mirror={mirror}
           lighting={lighting}
           lightCaps={lightCaps}
+          hwBridge={hwBridge}
           autoCrop={settings.autoCrop}
           soundEnabled={settings.soundEnabled}
           liveQuad={liveQuad}
@@ -981,6 +1016,51 @@ export default function App() {
           onRotate={() => setRotation((r) => ((r + 90) % 360) as 0 | 90 | 180 | 270)}
           onToggleMirror={() => setMirror((m) => !m)}
           onChangeLighting={(patch) => setLighting((prev) => ({ ...prev, ...patch }))}
+          onToggleHardwareLed={async (on, level) => {
+            const nextLvl = (level !== undefined ? level : on ? 2 : 0) as 0 | 1 | 2 | 3;
+            setLighting((prev) => ({
+              ...prev,
+              hardwareLedOn: on,
+              hardwareLedLevel: nextLvl,
+              torch: on,
+              // If bridge isn't running, also give gentle live brightness feedback
+              brightness: !hwBridge.connected
+                ? on
+                  ? nextLvl === 1
+                    ? 98
+                    : nextLvl === 3
+                      ? 122
+                      : 108
+                  : 82
+                : prev.brightness,
+            }));
+            if (hwBridge.connected) {
+              const updated = await setHardwareLed(on, nextLvl);
+              if (updated) setHwBridge(updated);
+              showToast(
+                on
+                  ? `GK222 Hardware Light ON (Level ${nextLvl}/3)`
+                  : 'GK222 Hardware Light OFF',
+                'ok'
+              );
+            } else {
+              showToast(
+                on
+                  ? `Light ON (Level ${nextLvl}/3) · Run Hardware Helper (.bat) for direct GK222 LED`
+                  : 'Light OFF',
+                'info'
+              );
+            }
+          }}
+          onReconnectBridge={async () => {
+            const st = await refreshHwBridge();
+            showToast(
+              st.connected
+                ? `Connected to ${st.device} Hardware Light Bridge!`
+                : 'Hardware Bridge not detected yet. Double-click GK222-Light-Bridge.bat first.',
+              st.connected ? 'ok' : 'info'
+            );
+          }}
           onSelectLightingPreset={(pid: Exclude<LightingPresetId, 'custom'>) => {
             setLighting((prev) => ({ ...prev, ...LIGHTING_PRESETS[pid].patch }));
             showToast(`Light preset → ${LIGHTING_PRESETS[pid].label}`, 'info');

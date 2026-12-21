@@ -21,6 +21,7 @@ import {
   Sun,
   Flashlight,
   RotateCcw,
+  Download,
 } from 'lucide-react';
 import type {
   CameraInfo,
@@ -37,10 +38,12 @@ import {
   buildSoftwareCssFilter,
   DEFAULT_LIGHTING,
   LIGHTING_PRESETS,
+  type HardwareBridgeStatus,
   type HardwareLightCapabilities,
 } from '../lib/lighting';
 import type { DemoDocKind } from '../lib/camera';
 import { getStrings, type Lang } from '../lib/i18n';
+import { Tip } from './Tip';
 
 interface ScannerStageProps {
   lang: Lang;
@@ -55,6 +58,7 @@ interface ScannerStageProps {
   mirror: boolean;
   lighting: LightingState;
   lightCaps: HardwareLightCapabilities;
+  hwBridge: HardwareBridgeStatus;
   autoCrop: boolean;
   soundEnabled: boolean;
   liveQuad: QuadPoints | null;
@@ -82,6 +86,8 @@ interface ScannerStageProps {
   onRotate: () => void;
   onToggleMirror: () => void;
   onChangeLighting: (patch: Partial<LightingState>) => void;
+  onToggleHardwareLed: (on: boolean, level?: 0 | 1 | 2 | 3) => void;
+  onReconnectBridge: () => void;
   onSelectLightingPreset: (preset: Exclude<LightingPresetId, 'custom'>) => void;
   onResetLighting: () => void;
   onToggleAutoCrop: () => void;
@@ -113,6 +119,7 @@ export function ScannerStage({
   mirror,
   lighting,
   lightCaps,
+  hwBridge,
   autoCrop,
   soundEnabled,
   liveQuad,
@@ -140,6 +147,8 @@ export function ScannerStage({
   onRotate,
   onToggleMirror,
   onChangeLighting,
+  onToggleHardwareLed,
+  onReconnectBridge,
   onSelectLightingPreset,
   onResetLighting,
   onToggleAutoCrop,
@@ -401,72 +410,97 @@ export function ScannerStage({
         {/* Camera & Light Controls Popover Bar (Bottom-Right of Viewfinder) */}
         <div
           onClick={(e) => e.stopPropagation()}
-          className="absolute bottom-3 right-3 z-20 flex items-center gap-1.5"
+          className="absolute bottom-3 right-3 z-20 flex flex-wrap items-center justify-end gap-1.5"
         >
+          {/* Quick Hardware LED ON / OFF Toggle */}
+          <Tip text={t.tips.ledToggle}>
+            <button
+              onClick={() =>
+                onToggleHardwareLed(!lighting.hardwareLedOn, lighting.hardwareLedOn ? 0 : (lighting.hardwareLedLevel || 2))
+              }
+              className={`h-8 px-2.5 rounded-lg border backdrop-blur-md flex items-center gap-1.5 text-[11.5px] font-semibold cursor-pointer transition-colors ${
+                lighting.hardwareLedOn
+                  ? 'bg-[#D97706]/90 border-[#FCD34D]/70 text-white shadow-xs'
+                  : 'bg-black/70 hover:bg-black/85 border-white/15 text-white/75'
+              }`}
+            >
+              <Flashlight className="w-3.5 h-3.5" />
+              <span>{lighting.hardwareLedOn ? t.ledOn : t.ledOff}</span>
+            </button>
+          </Tip>
+
           {/* Dedicated Light & Exposure Control Button */}
-          <button
-            data-tour="light-control"
-            onClick={() => {
-              setShowLightPopover((v) => !v);
-              setShowCameraPopover(false);
-            }}
-            title="Adjust GK222 Light, Exposure, White Balance & Anti-Glare"
-            className={`h-8 px-2.5 rounded-lg border backdrop-blur-md flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer transition-colors ${
-              showLightPopover
-                ? 'bg-white text-[#14171A] border-white shadow-md'
-                : isCustomLight
-                  ? 'bg-[#D97706]/90 border-[#FCD34D]/60 text-white'
-                  : 'bg-black/65 hover:bg-black/85 border-white/15 text-white/95'
-            }`}
-          >
-            <Sun className="w-3.5 h-3.5" />
-            <span>{t.lightLabel}: {activePresetLabel}</span>
-          </button>
+          <Tip text={t.tips.lightPanel}>
+            <button
+              data-tour="light-control"
+              onClick={() => {
+                setShowLightPopover((v) => !v);
+                setShowCameraPopover(false);
+              }}
+              className={`h-8 px-2.5 rounded-lg border backdrop-blur-md flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer transition-colors ${
+                showLightPopover
+                  ? 'bg-white text-[#14171A] border-white shadow-md'
+                  : isCustomLight
+                    ? 'bg-[#14171A]/90 border-[#FCD34D]/60 text-white'
+                    : 'bg-black/65 hover:bg-black/85 border-white/15 text-white/95'
+              }`}
+            >
+              <Sun className="w-3.5 h-3.5" />
+              <span>{t.lightLabel}: {activePresetLabel}</span>
+            </button>
+          </Tip>
 
-          <button
-            onClick={onRotate}
-            title="Rotate Camera 90°"
-            className="h-8 px-2.5 rounded-lg bg-black/65 hover:bg-black/85 text-white/90 border border-white/15 backdrop-blur-md flex items-center gap-1 text-[11.5px] cursor-pointer"
-          >
-            <RotateCw className="w-3.5 h-3.5" />
-            <span className="font-mono-num">{rotation}°</span>
-          </button>
+          <Tip text={t.tips.rotateBtn}>
+            <button
+              onClick={onRotate}
+              className="h-8 px-2.5 rounded-lg bg-black/65 hover:bg-black/85 text-white/90 border border-white/15 backdrop-blur-md flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer"
+            >
+              <RotateCw className="w-3.5 h-3.5" />
+              <span>{t.rotateLabel}</span>
+              <span className="font-mono-num text-[10.5px] opacity-80">{rotation}°</span>
+            </button>
+          </Tip>
 
-          <button
-            onClick={onToggleAutoCrop}
-            title="Toggle Automatic Document Edge Crop & Deskew"
-            className={`h-8 px-2.5 rounded-lg border backdrop-blur-md flex items-center gap-1.5 text-[11.5px] cursor-pointer ${
-              autoCrop
-                ? 'bg-[#1E6B45]/85 border-[#48BB78]/50 text-white'
-                : 'bg-black/65 border-white/15 text-white/75'
-            }`}
-          >
-            <ScanLine className="w-3.5 h-3.5" />
-            <span>{autoCrop ? t.autoCropOn : t.autoCropOff}</span>
-          </button>
+          <Tip text={t.tips.autoCropBtn}>
+            <button
+              onClick={onToggleAutoCrop}
+              className={`h-8 px-2.5 rounded-lg border backdrop-blur-md flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer ${
+                autoCrop
+                  ? 'bg-[#1E6B45]/85 border-[#48BB78]/50 text-white'
+                  : 'bg-black/65 border-white/15 text-white/75'
+              }`}
+            >
+              <ScanLine className="w-3.5 h-3.5" />
+              <span>{autoCrop ? t.autoCropOn : t.autoCropOff}</span>
+            </button>
+          </Tip>
 
-          <button
-            onClick={onToggleSound}
-            title={soundEnabled ? 'Mute shutter sounds' : 'Unmute shutter sounds'}
-            className="h-8 w-8 rounded-lg bg-black/65 hover:bg-black/85 text-white/90 border border-white/15 backdrop-blur-md flex items-center justify-center cursor-pointer"
-          >
-            {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5 text-white/50" />}
-          </button>
+          <Tip text={t.tips.soundBtn}>
+            <button
+              onClick={onToggleSound}
+              className="h-8 px-2.5 rounded-lg bg-black/65 hover:bg-black/85 text-white/90 border border-white/15 backdrop-blur-md flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer"
+            >
+              {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5 text-white/50" />}
+              <span>{soundEnabled ? t.soundOn : t.soundMuted}</span>
+            </button>
+          </Tip>
 
-          <button
-            onClick={() => {
-              setShowCameraPopover((v) => !v);
-              setShowLightPopover(false);
-            }}
-            title="Camera Picker & Mirror Flip"
-            className={`h-8 w-8 rounded-lg border backdrop-blur-md flex items-center justify-center cursor-pointer ${
-              showCameraPopover
-                ? 'bg-white text-[#14171A] border-white'
-                : 'bg-black/65 hover:bg-black/85 text-white/90 border-white/15'
-            }`}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-          </button>
+          <Tip text={t.tips.cameraBtn}>
+            <button
+              onClick={() => {
+                setShowCameraPopover((v) => !v);
+                setShowLightPopover(false);
+              }}
+              className={`h-8 px-2.5 rounded-lg border backdrop-blur-md flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer ${
+                showCameraPopover
+                  ? 'bg-white text-[#14171A] border-white'
+                  : 'bg-black/65 hover:bg-black/85 text-white/90 border-white/15'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>{t.cameraLabelBtn}</span>
+            </button>
+          </Tip>
 
           {/* Floating Light & Exposure Panel */}
           {showLightPopover && (
@@ -521,23 +555,79 @@ export function ScannerStage({
                 )}
               </div>
 
-              {/* Optional Hardware Torch Toggle */}
-              {lightCaps.torch && !isDemoMode && (
-                <button
-                  onClick={() => onChangeLighting({ torch: !lighting.torch, preset: 'custom' })}
-                  className={`w-full py-1.5 px-3 rounded-lg border text-[12px] font-semibold flex items-center justify-between cursor-pointer ${
-                    lighting.torch
-                      ? 'bg-[#FEF3C7] border-[#F59E0B] text-[#92400E]'
-                      : 'bg-[#F7F7F5] border-[#E4E6E8] text-[#4B5563]'
-                  }`}
-                >
-                  <span className="flex items-center gap-1.5">
-                    <Flashlight className="w-3.5 h-3.5" />
-                    Hardware LED Fill Light
+              {/* GK222 Hardware LED ON / OFF & Intensity Level */}
+              <div className="rounded-xl bg-[#FAFBF9] border border-[#E4E6E8] p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[11.5px] text-[#14171A] flex items-center gap-1.5">
+                    <Flashlight className="w-3.5 h-3.5 text-[#D97706]" />
+                    {t.hardwareLightTitle}
                   </span>
-                  <span className="font-mono-num text-[11px]">{lighting.torch ? 'ON' : 'OFF'}</span>
-                </button>
-              )}
+                  <button
+                    onClick={() =>
+                      onToggleHardwareLed(
+                        !lighting.hardwareLedOn,
+                        lighting.hardwareLedOn ? 0 : (lighting.hardwareLedLevel || 2)
+                      )
+                    }
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ${
+                      lighting.hardwareLedOn
+                        ? 'bg-[#D97706] text-white hover:bg-[#B45309]'
+                        : 'bg-[#E5E7EB] text-[#374151] hover:bg-[#D1D5DB]'
+                    }`}
+                  >
+                    {lighting.hardwareLedOn ? t.ledOn : t.ledOff}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-4 gap-1">
+                  {(
+                    [
+                      [0, t.levelOff],
+                      [1, t.levelLow],
+                      [2, t.levelMed],
+                      [3, t.levelHigh],
+                    ] as Array<[0 | 1 | 2 | 3, string]>
+                  ).map(([lvl, lbl]) => {
+                    const active = (lighting.hardwareLedOn ? lighting.hardwareLedLevel : 0) === lvl;
+                    return (
+                      <button
+                        key={lvl}
+                        onClick={() => onToggleHardwareLed(lvl > 0, lvl)}
+                        className={`py-1 rounded-md text-[11px] font-medium border cursor-pointer ${
+                          active
+                            ? 'bg-[#14171A] text-white border-[#14171A]'
+                            : 'bg-white text-[#4B5563] border-[#E4E6E8] hover:border-[#9CA3AF]'
+                        }`}
+                      >
+                        {lbl}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {hwBridge.connected ? (
+                  <div className="text-[10.5px] text-[#1E6B45] font-medium flex items-center justify-between">
+                    <span>● {t.bridgeConnected} ({hwBridge.device})</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-1.5 pt-0.5">
+                    <a
+                      href="./downloads/GK222-Light-Bridge.bat"
+                      download="GK222-Light-Bridge.bat"
+                      className="text-[10.5px] font-medium text-[#D93829] hover:underline flex items-center gap-1"
+                    >
+                      <Download className="w-3 h-3" />
+                      {t.bridgeDownloadBtn}
+                    </a>
+                    <button
+                      onClick={onReconnectBridge}
+                      className="text-[10.5px] px-2 py-0.5 rounded bg-white border border-[#D8DCE0] text-[#374151] hover:text-[#14171A] cursor-pointer"
+                    >
+                      {t.bridgeReconnect}
+                    </button>
+                  </div>
+                )}
+              </div>
 
               {/* Exposure / Light Level */}
               <div className="space-y-2 pt-1 border-t border-[#EFEFEF]">
@@ -649,6 +739,25 @@ export function ScannerStage({
                       {lighting.autoWhiteBalance ? 'Auto' : `${lighting.colorTemperature}K`}
                     </span>
                   </div>
+                </div>
+
+                {/* Hardware Gain (Low-Light Boost) */}
+                <div>
+                  <div className="flex justify-between text-[11px] text-[#4B5563] mb-0.5">
+                    <span>{t.gainBoost}</span>
+                    <span className="font-mono-num">{lighting.gain}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={lighting.gain}
+                    onChange={(e) =>
+                      onChangeLighting({ gain: Number(e.target.value), preset: 'custom' })
+                    }
+                    className="w-full accent-[#D97706]"
+                  />
                 </div>
 
                 {/* Sharpness */}
@@ -787,23 +896,24 @@ export function ScannerStage({
           <div className="inline-flex rounded-xl bg-[#F2F3F4] p-0.5 border border-[#E4E6E8] text-[11.5px]">
             {(
               [
-                ['auto', 'Auto-Turn', Zap],
-                ['manual', 'Manual', Hand],
-                ['timer', 'Timer', Timer],
+                ['auto', t.modeAutoTurn, Zap, t.tips.autoTurn],
+                ['manual', t.modeManual, Hand, t.tips.manual],
+                ['timer', t.modeTimer, Timer, t.tips.timer],
               ] as const
-            ).map(([m, label, Icon]) => (
-              <button
-                key={m}
-                onClick={() => onChangeTriggerMode(m)}
-                className={`px-2.5 py-1.5 rounded-[10px] font-medium flex items-center gap-1 transition-all cursor-pointer ${
-                  triggerMode === m
-                    ? 'bg-white text-[#14171A] shadow-2xs'
-                    : 'text-[#6B7280] hover:text-[#14171A]'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{label}</span>
-              </button>
+            ).map(([m, label, Icon, tipText]) => (
+              <Tip key={m} text={tipText}>
+                <button
+                  onClick={() => onChangeTriggerMode(m)}
+                  className={`px-2.5 py-1.5 rounded-[10px] font-medium flex items-center gap-1 transition-all cursor-pointer ${
+                    triggerMode === m
+                      ? 'bg-white text-[#14171A] shadow-2xs'
+                      : 'text-[#6B7280] hover:text-[#14171A]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{label}</span>
+                </button>
+              </Tip>
             ))}
           </div>
 
@@ -819,90 +929,102 @@ export function ScannerStage({
             </select>
           )}
 
-          <button
-            onClick={onPrimaryAction}
-            disabled={!isCameraActive || isCapturing}
-            className={`h-9 px-4 rounded-xl text-[12.5px] font-semibold flex items-center gap-2 transition-all shadow-xs disabled:opacity-45 cursor-pointer ${
+          <Tip
+            text={
               triggerMode === 'manual'
-                ? 'bg-[#D93829] hover:bg-[#B82C20] text-white'
+                ? t.tips.primaryManual
                 : isContinuousRunning
-                  ? 'bg-[#14171A] hover:bg-[#2A2F35] text-white'
-                  : 'bg-[#2F855A] hover:bg-[#256D49] text-white'
-            }`}
+                  ? t.tips.primaryRunning
+                  : t.tips.primaryStart
+            }
           >
-            {triggerMode === 'manual' ? (
-              <>
-                <Camera className="w-4 h-4" />
-                <span>{idFrontPending ? t.captureIdBack : t.scanPageSpace}</span>
-              </>
-            ) : isContinuousRunning ? (
-              <>
-                <Pause className="w-4 h-4" />
-                <span>{t.pauseAutoScan}</span>
-              </>
-            ) : (
-              <>
-                <Play className="w-4 h-4 fill-current" />
-                <span>{t.startContinuous}</span>
-              </>
-            )}
-          </button>
+            <button
+              onClick={onPrimaryAction}
+              disabled={!isCameraActive || isCapturing}
+              className={`h-9 px-4 rounded-xl text-[12.5px] font-semibold flex items-center gap-2 transition-all shadow-xs disabled:opacity-45 cursor-pointer ${
+                triggerMode === 'manual'
+                  ? 'bg-[#D93829] hover:bg-[#B82C20] text-white'
+                  : isContinuousRunning
+                    ? 'bg-[#14171A] hover:bg-[#2A2F35] text-white'
+                    : 'bg-[#2F855A] hover:bg-[#256D49] text-white'
+              }`}
+            >
+              {triggerMode === 'manual' ? (
+                <>
+                  <Camera className="w-4 h-4" />
+                  <span>{idFrontPending ? t.captureIdBack : t.scanPageSpace}</span>
+                </>
+              ) : isContinuousRunning ? (
+                <>
+                  <Pause className="w-4 h-4" />
+                  <span>{t.pauseAutoScan}</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>{t.startContinuous}</span>
+                </>
+              )}
+            </button>
+          </Tip>
         </div>
 
         {/* Middle/Right: Scan Modes, Enhancement Filter, and Smart File Size Preset */}
         <div className="flex flex-wrap items-center gap-2" data-tour="size-filter">
-          {/* Special Scan Modes */}
+          {/* Special Scan Modes — always show icon + name */}
           <div className="inline-flex rounded-xl bg-[#F2F3F4] p-0.5 border border-[#E4E6E8] text-[11px]">
             {(
               [
-                ['standard', 'Doc', FileText],
-                ['id-card', 'ID F+B', CreditCard],
-                ['multi-receipt', 'Multi-Receipt', ReceiptText],
-                ['book-split', 'Book', BookOpen],
+                ['standard', t.scanDoc, FileText, t.tips.docMode],
+                ['id-card', t.scanId, CreditCard, t.tips.idMode],
+                ['multi-receipt', t.scanMultiReceipt, ReceiptText, t.tips.multiReceiptMode],
+                ['book-split', t.scanBook, BookOpen, t.tips.bookMode],
               ] as const
-            ).map(([m, label, Icon]) => (
-              <button
-                key={m}
-                onClick={() => onChangeScanMode(m)}
-                title={`Scan Mode: ${label}`}
-                className={`px-2 py-1.5 rounded-[9px] font-medium flex items-center gap-1 transition-all cursor-pointer ${
-                  scanMode === m
-                    ? 'bg-white text-[#14171A] shadow-2xs'
-                    : 'text-[#6B7280] hover:text-[#14171A]'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span className="hidden 2xl:inline">{label}</span>
-              </button>
+            ).map(([m, label, Icon, tipText]) => (
+              <Tip key={m} text={tipText}>
+                <button
+                  onClick={() => onChangeScanMode(m)}
+                  className={`px-2.5 py-1.5 rounded-[9px] font-medium flex items-center gap-1 transition-all cursor-pointer ${
+                    scanMode === m
+                      ? 'bg-white text-[#14171A] shadow-2xs'
+                      : 'text-[#6B7280] hover:text-[#14171A]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{label}</span>
+                </button>
+              </Tip>
             ))}
           </div>
 
           {/* Document Filter */}
-          <select
-            value={filter}
-            onChange={(e) => onChangeFilter(e.target.value as FilterMode)}
-            title="Document Enhancement Filter"
-            className="h-8 px-2.5 rounded-xl border border-[#E4E6E8] bg-[#F7F7F5] text-[12px] font-medium text-[#14171A] cursor-pointer"
-          >
-            <option value="crisp">Filter: Crisp White</option>
-            <option value="bw">Filter: B&amp;W Copy</option>
-            <option value="grayscale">Filter: Grayscale</option>
-            <option value="original">Filter: Original Color</option>
-          </select>
+          <Tip text={t.tips.filterSelect}>
+            <select
+              value={filter}
+              onChange={(e) => onChangeFilter(e.target.value as FilterMode)}
+              className="h-8 px-2.5 rounded-xl border border-[#E4E6E8] bg-[#F7F7F5] text-[12px] font-medium text-[#14171A] cursor-pointer"
+            >
+              <option value="crisp">{t.filterCrisp}</option>
+              <option value="bw">{t.filterBw}</option>
+              <option value="grayscale">{t.filterGray}</option>
+              <option value="original">{t.filterOriginal}</option>
+            </select>
+          </Tip>
 
           {/* Compact File Size / Resolution Profile */}
-          <select
-            value={compression}
-            onChange={(e) => onChangeCompression(e.target.value as CompressionProfileId)}
-            title="Resolution & File Size Preset (optimized for print & view)"
-            className="h-8 px-2.5 rounded-xl border border-[#B7E1CA] bg-[#F0F9F4] text-[12px] font-medium text-[#1E6B45] cursor-pointer"
-          >
-            {Object.values(COMPRESSION_PROFILES).map((p) => (
-              <option key={p.id} value={p.id}>
-                Size: {p.shortLabel} ({p.targetKb})
-              </option>
-            ))}
-          </select>
+          <Tip text={t.tips.sizeSelect}>
+            <select
+              value={compression}
+              onChange={(e) => onChangeCompression(e.target.value as CompressionProfileId)}
+              className="h-8 px-2.5 rounded-xl border border-[#B7E1CA] bg-[#F0F9F4] text-[12px] font-medium text-[#1E6B45] cursor-pointer"
+            >
+              {Object.values(COMPRESSION_PROFILES).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {t.sizePrefix}: {p.shortLabel} ({p.targetKb})
+                </option>
+              ))}
+            </select>
+          </Tip>
         </div>
       </div>
     </div>

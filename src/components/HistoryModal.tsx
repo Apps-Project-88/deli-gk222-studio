@@ -94,9 +94,10 @@ export function HistoryModal({ lang, open, items, onClose, onCopyText }: History
                     <button
                       onClick={() => onCopyText(doc.ocrSnippet!)}
                       title="Copy OCR text"
-                      className="p-2 rounded-lg bg-white border border-[#E4E6E8] text-[#4B5563] hover:text-[#14171A] cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E4E6E8] text-[12px] font-medium text-[#4B5563] hover:text-[#14171A] flex items-center gap-1 cursor-pointer"
                     >
                       <Copy className="w-3.5 h-3.5" />
+                      <span>{t.copyOcrBtn}</span>
                     </button>
                   )}
                   <button

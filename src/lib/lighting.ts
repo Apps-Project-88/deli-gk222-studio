@@ -25,16 +25,98 @@ export const EMPTY_LIGHT_CAPS: HardwareLightCapabilities = {
 
 export const DEFAULT_LIGHTING: LightingState = {
   preset: 'auto',
+  hardwareLedOn: true,
+  hardwareLedLevel: 2,
   autoExposure: true,
   exposure: 50,
   brightness: 100,
   contrast: 100,
+  gain: 0,
   autoWhiteBalance: true,
   colorTemperature: 4600,
   sharpness: 3,
   glareReduction: false,
   torch: false,
 };
+
+export interface HardwareBridgeStatus {
+  available: boolean;
+  connected: boolean;
+  device: string;
+  ledOn: boolean;
+  ledLevel: 0 | 1 | 2 | 3;
+}
+
+const BRIDGE_BASE = 'http://127.0.0.1:47899';
+
+export async function probeHardwareBridge(): Promise<HardwareBridgeStatus> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 900);
+  try {
+    const res = await fetch(`${BRIDGE_BASE}/status`, {
+      cache: 'no-store',
+      signal: ctrl.signal,
+    });
+    if (!res.ok) throw new Error('status');
+    const d = await res.json();
+    return {
+      available: true,
+      connected: Boolean(d.connected),
+      device: d.device || 'GK222',
+      ledOn: Boolean(d.ledOn),
+      ledLevel: (Math.max(0, Math.min(3, Number(d.ledLevel) || 0)) as 0 | 1 | 2 | 3),
+    };
+  } catch {
+    return { available: false, connected: false, device: '', ledOn: true, ledLevel: 2 };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function setHardwareLed(
+  on: boolean,
+  level: 0 | 1 | 2 | 3
+): Promise<HardwareBridgeStatus | null> {
+  try {
+    const res = await fetch(`${BRIDGE_BASE}/led`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ on, level }),
+    });
+    if (!res.ok) return null;
+    const d = await res.json();
+    return {
+      available: true,
+      connected: Boolean(d.connected),
+      device: d.device || 'GK222',
+      ledOn: Boolean(d.ledOn),
+      ledLevel: (Math.max(0, Math.min(3, Number(d.ledLevel) || 0)) as 0 | 1 | 2 | 3),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function syncHardwareBridgeLight(state: LightingState): Promise<void> {
+  try {
+    await fetch(`${BRIDGE_BASE}/light`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        autoExposure: state.autoExposure,
+        exposure: state.exposure,
+        brightness: state.brightness,
+        contrast: state.contrast,
+        autoWhiteBalance: state.autoWhiteBalance,
+        colorTemperature: state.colorTemperature,
+        sharpness: state.sharpness,
+        gain: state.gain,
+      }),
+    });
+  } catch {
+    // Bridge not running; browser UVC + software fallback handles it
+  }
+}
 
 export const LIGHTING_PRESETS: Record<
   Exclude<LightingPresetId, 'custom'>,

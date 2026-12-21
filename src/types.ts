@@ -14,10 +14,13 @@ export type LightingPresetId =
 
 export interface LightingState {
   preset: LightingPresetId;
+  hardwareLedOn: boolean;
+  hardwareLedLevel: 0 | 1 | 2 | 3;
   autoExposure: boolean;
   exposure: number; // 0..100 (50 = neutral)
   brightness: number; // 50..160 (100 = neutral)
   contrast: number; // 60..160 (100 = neutral)
+  gain: number; // 0..100 hardware low-light boost
   autoWhiteBalance: boolean;
   colorTemperature: number; // 2800..6500 K (4600 = neutral)
   sharpness: number; // 0..6 (3 = neutral)

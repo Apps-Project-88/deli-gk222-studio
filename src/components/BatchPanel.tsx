@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { Category, ScannedPage } from '../types';
 import { getStrings, type Lang } from '../lib/i18n';
+import { Tip } from './Tip';
 
 interface BatchPanelProps {
   lang: Lang;
@@ -112,23 +113,20 @@ export function BatchPanel({
         <div className="space-y-1">
           <div className="flex items-center justify-between">
             <label className="text-[10.5px] font-medium text-[#6B7280]">{t.pdfFilename}</label>
-            <button
-              onClick={onTriggerAiName}
-              disabled={pages.length === 0 || aiBusy}
-              title={
-                hasGeminiKey
-                  ? 'Analyze Page 1 with Gemini AI to suggest filename & category'
-                  : 'Add your Gemini API key in Settings to enable AI Smart Naming'
-              }
-              className="text-[11px] font-medium text-[#D93829] hover:text-[#B82C20] disabled:opacity-40 flex items-center gap-1 cursor-pointer"
-            >
-              {aiBusy ? (
-                <Loader2 className="w-3 h-3 animate-spin" />
-              ) : (
-                <Sparkles className="w-3 h-3" />
-              )}
-              <span>{aiBusy ? t.aiAnalyzing : t.aiSmartName}</span>
-            </button>
+            <Tip text={t.tips.aiSmartName} placement="bottom">
+              <button
+                onClick={onTriggerAiName}
+                disabled={pages.length === 0 || aiBusy}
+                className="text-[11px] font-medium text-[#D93829] hover:text-[#B82C20] disabled:opacity-40 flex items-center gap-1 cursor-pointer"
+              >
+                {aiBusy ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <Sparkles className="w-3 h-3" />
+                )}
+                <span>{aiBusy ? t.aiAnalyzing : t.aiSmartName}</span>
+              </button>
+            </Tip>
           </div>
           <div className="flex items-center rounded-lg border border-[#D8DCE0] bg-white overflow-hidden focus-within:border-[#D93829]">
             <input
@@ -227,13 +225,13 @@ export function BatchPanel({
                   </span>
                 </div>
 
-                {/* Hover Quick Actions */}
-                <div className="absolute top-1.5 right-1.5 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                {/* Hover Quick Actions with clear labels */}
+                <div className="absolute top-1.5 right-1.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                   {idx > 0 && (
                     <button
                       onClick={() => onMovePageOrder(idx, -1)}
                       title="Move earlier"
-                      className="w-6 h-6 rounded-md bg-black/70 text-white flex items-center justify-center hover:bg-black cursor-pointer"
+                      className="h-6 px-1.5 rounded-md bg-black/75 text-white flex items-center justify-center hover:bg-black cursor-pointer"
                     >
                       <ArrowUp className="w-3 h-3" />
                     </button>
@@ -242,7 +240,7 @@ export function BatchPanel({
                     <button
                       onClick={() => onMovePageOrder(idx, 1)}
                       title="Move later"
-                      className="w-6 h-6 rounded-md bg-black/70 text-white flex items-center justify-center hover:bg-black cursor-pointer"
+                      className="h-6 px-1.5 rounded-md bg-black/75 text-white flex items-center justify-center hover:bg-black cursor-pointer"
                     >
                       <ArrowDown className="w-3 h-3" />
                     </button>
@@ -250,16 +248,18 @@ export function BatchPanel({
                   <button
                     onClick={() => onCropPage(p.id)}
                     title="Adjust 4-corner crop"
-                    className="w-6 h-6 rounded-md bg-black/70 text-white flex items-center justify-center hover:bg-black cursor-pointer"
+                    className="h-6 px-1.5 rounded-md bg-black/75 text-white text-[10px] font-medium flex items-center gap-1 hover:bg-black cursor-pointer"
                   >
                     <Crop className="w-3 h-3" />
+                    <span>{t.cropBtn}</span>
                   </button>
                   <button
                     onClick={(e) => onPageContextMenu(e, p.id)}
                     title="More page options (Right-Click)"
-                    className="w-6 h-6 rounded-md bg-black/70 text-white flex items-center justify-center hover:bg-black cursor-pointer"
+                    className="h-6 px-1.5 rounded-md bg-black/75 text-white text-[10px] font-medium flex items-center gap-0.5 hover:bg-black cursor-pointer"
                   >
                     <MoreVertical className="w-3 h-3" />
+                    <span>{t.menuBtn}</span>
                   </button>
                 </div>
 
@@ -290,27 +290,31 @@ export function BatchPanel({
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            onClick={onClearBatch}
-            disabled={pages.length === 0 || isSaving}
-            title="Clear current unsaved batch"
-            className="h-10 px-3 rounded-xl border border-[#E4E6E8] bg-white text-[#4B5563] hover:text-[#B82C20] hover:border-[#F4C7C3] disabled:opacity-35 flex items-center justify-center cursor-pointer"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
+          <Tip text={t.tips.clearBatch}>
+            <button
+              onClick={onClearBatch}
+              disabled={pages.length === 0 || isSaving}
+              className="h-10 px-3 rounded-xl border border-[#E4E6E8] bg-white text-[12px] font-medium text-[#4B5563] hover:text-[#B82C20] hover:border-[#F4C7C3] disabled:opacity-35 flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{t.clearBtn}</span>
+            </button>
+          </Tip>
 
-          <button
-            onClick={onSaveBatch}
-            disabled={pages.length === 0 || isSaving}
-            className="flex-1 h-10 px-4 rounded-xl bg-[#14171A] hover:bg-[#2A2F35] text-white text-[13px] font-semibold flex items-center justify-center gap-2 disabled:opacity-40 transition-colors cursor-pointer"
-          >
-            {isSaving ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <FileCheck2 className="w-4 h-4 text-[#48BB78]" />
-            )}
-            <span>{isSaving ? t.buildingPdf : t.finishSavePdf}</span>
-          </button>
+          <Tip text={t.tips.savePdf} className="flex-1">
+            <button
+              onClick={onSaveBatch}
+              disabled={pages.length === 0 || isSaving}
+              className="w-full h-10 px-4 rounded-xl bg-[#14171A] hover:bg-[#2A2F35] text-white text-[13px] font-semibold flex items-center justify-center gap-2 disabled:opacity-40 transition-colors cursor-pointer"
+            >
+              {isSaving ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <FileCheck2 className="w-4 h-4 text-[#48BB78]" />
+              )}
+              <span>{isSaving ? t.buildingPdf : t.finishSavePdf}</span>
+            </button>
+          </Tip>
         </div>
       </div>
     </aside>
