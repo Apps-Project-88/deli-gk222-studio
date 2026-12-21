@@ -1,0 +1,232 @@
+{
+  "lang": "bm",
+  "voice": "ms-MY-OsmanNeural",
+  "scenes": [
+    {
+      "id": "intro",
+      "file": "vo-bm-1.mp3",
+      "sceneStart": 0.0,
+      "sceneDuration": 14.82,
+      "voStart": 0.35,
+      "voDuration": 13.824,
+      "captions": [
+        {
+          "text": "Kenalkan DeliScan Studio app scanner English",
+          "start": 0.446,
+          "end": 3.078
+        },
+        {
+          "text": "dan Malay khas untuk Deli GK222 anda",
+          "start": 3.004,
+          "end": 5.856
+        },
+        {
+          "text": "Tak perlu driver China semua button ada",
+          "start": 6.635,
+          "end": 9.116
+        },
+        {
+          "text": "label dan hover tip dan boleh switch",
+          "start": 9.042,
+          "end": 11.269
+        },
+        {
+          "text": "terus antara English dengan Malay Bangsar",
+          "start": 11.183,
+          "end": 13.468
+        }
+      ]
+    },
+    {
+      "id": "rightclick",
+      "file": "vo-bm-2.mp3",
+      "sceneStart": 14.82,
+      "sceneDuration": 18.09,
+      "voStart": 15.17,
+      "voDuration": 17.088,
+      "captions": [
+        {
+          "text": "Scan continuous tanpa henti guna Auto-Turn",
+          "start": 15.266,
+          "end": 18.014
+        },
+        {
+          "text": "Manual click atau custom Timer dari satu",
+          "start": 18.125,
+          "end": 20.71
+        },
+        {
+          "text": "sampai enam puluh saat Bila dokumen bertukar",
+          "start": 20.625,
+          "end": 24.109
+        },
+        {
+          "text": "right-click je dekat display untuk pilih atau",
+          "start": 24.279,
+          "end": 26.725
+        },
+        {
+          "text": "add Category folder baru batch lama terus",
+          "start": 26.64,
+          "end": 29.167
+        },
+        {
+          "text": "auto-save dengan dua puluh dua pilihan sound",
+          "start": 29.07,
+          "end": 31.528
+        }
+      ]
+    },
+    {
+      "id": "modes",
+      "file": "vo-bm-3.mp3",
+      "sceneStart": 32.91,
+      "sceneDuration": 17.99,
+      "voStart": 33.26,
+      "voDuration": 16.992,
+      "captions": [
+        {
+          "text": "Semua jenis dokumen boleh settle Petty Receipt",
+          "start": 33.356,
+          "end": 36.323
+        },
+        {
+          "text": "ringan empat puluh enam kilobyte ID Card",
+          "start": 36.238,
+          "end": 38.939
+        },
+        {
+          "text": "depan belakang Multi-Receipt split dan Book",
+          "start": 38.819,
+          "end": 41.624
+        },
+        {
+          "text": "Mode yang auto-betulkan curve buku On Light",
+          "start": 41.516,
+          "end": 45.07
+        },
+        {
+          "text": "Boost untuk meja gelap dan Auto-Tegak luruskan",
+          "start": 44.95,
+          "end": 47.871
+        },
+        {
+          "text": "scan senget tanpa text lari",
+          "start": 47.762,
+          "end": 49.468
+        }
+      ]
+    },
+    {
+      "id": "editor",
+      "file": "vo-bm-4.mp3",
+      "sceneStart": 50.9,
+      "sceneDuration": 16.77,
+      "voStart": 51.25,
+      "voDuration": 15.768,
+      "captions": [
+        {
+          "text": "Nak edit cepat Double-click je mana-mana page",
+          "start": 51.346,
+          "end": 54.703
+        },
+        {
+          "text": "untuk buka full-screen Editor Boleh zoom sketch",
+          "start": 54.618,
+          "end": 58.754
+        },
+        {
+          "text": "highlight whiteout erase tutup info sensitif",
+          "start": 58.819,
+          "end": 62.145
+        },
+        {
+          "text": "atau tambah text lengkap dengan rotate",
+          "start": 62.257,
+          "end": 64.564
+        },
+        {
+          "text": "auto-tegak dan undo",
+          "start": 64.641,
+          "end": 66.266
+        }
+      ]
+    },
+    {
+      "id": "ocrai",
+      "file": "vo-bm-5.mp3",
+      "sceneStart": 67.67,
+      "sceneDuration": 17.61,
+      "voStart": 68.02,
+      "voDuration": 16.608,
+      "captions": [
+        {
+          "text": "On offline OCR supaya setiap PDF boleh",
+          "start": 68.116,
+          "end": 71.188
+        },
+        {
+          "text": "search text dalam English Malay dan Chinese",
+          "start": 71.079,
+          "end": 74.197
+        },
+        {
+          "text": "siap baca QR dan barcode automatik Nak",
+          "start": 74.32,
+          "end": 78.024
+        },
+        {
+          "text": "lagi laju masukkan Gemini API key sendiri",
+          "start": 77.904,
+          "end": 80.605
+        },
+        {
+          "text": "untuk AI smart naming terus ke local",
+          "start": 80.497,
+          "end": 82.619
+        },
+        {
+          "text": "category folder anda",
+          "start": 82.545,
+          "end": 83.834
+        }
+      ]
+    },
+    {
+      "id": "install",
+      "file": "vo-bm-6.mp3",
+      "sceneStart": 85.28,
+      "sceneDuration": 16.86,
+      "voStart": 85.63,
+      "voDuration": 15.864,
+      "captions": [
+        {
+          "text": "Buka docscanner labbwork com dekat Windows atau",
+          "start": 85.726,
+          "end": 88.821
+        },
+        {
+          "text": "Mac Install jadi desktop app dengan satu",
+          "start": 88.736,
+          "end": 91.931
+        },
+        {
+          "text": "click atau download Portable Offline ZIP Cucuk",
+          "start": 91.845,
+          "end": 95.692
+        },
+        {
+          "text": "GK222 anda right-click untuk sort folder dan",
+          "start": 95.607,
+          "end": 99.361
+        },
+        {
+          "text": "scan dalam beberapa saat",
+          "start": 99.253,
+          "end": 100.785
+        }
+      ]
+    }
+  ],
+  "totalDuration": 102.14
+}

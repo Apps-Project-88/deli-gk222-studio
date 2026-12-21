@@ -1,0 +1,247 @@
+{
+  "lang": "en",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "scenes": [
+    {
+      "id": "intro",
+      "file": "vo-en-1.mp3",
+      "sceneStart": 0.0,
+      "sceneDuration": 15.3,
+      "voStart": 0.35,
+      "voDuration": 14.304,
+      "captions": [
+        {
+          "text": "Meet DeliScan Studio the clean English and",
+          "start": 0.443,
+          "end": 3.514
+        },
+        {
+          "text": "Malay scanner app built for your Deli",
+          "start": 3.406,
+          "end": 5.296
+        },
+        {
+          "text": "GK222 Zero Chinese drivers clear labeled",
+          "start": 5.188,
+          "end": 9.637
+        },
+        {
+          "text": "buttons with hover tips and instant switch",
+          "start": 9.528,
+          "end": 12.183
+        },
+        {
+          "text": "between English and Bangsar Malay",
+          "start": 12.075,
+          "end": 14.417
+        }
+      ]
+    },
+    {
+      "id": "rightclick",
+      "file": "vo-en-2.mp3",
+      "sceneStart": 15.3,
+      "sceneDuration": 16.79,
+      "voStart": 15.65,
+      "voDuration": 15.792,
+      "captions": [
+        {
+          "text": "Scan continuously with hands-free Auto-Turn",
+          "start": 15.743,
+          "end": 18.27
+        },
+        {
+          "text": "Manual click or a custom Timer from",
+          "start": 18.648,
+          "end": 20.839
+        },
+        {
+          "text": "one to sixty seconds Whenever your document",
+          "start": 20.719,
+          "end": 23.108
+        },
+        {
+          "text": "changes just right-click the display to switch",
+          "start": 22.988,
+          "end": 25.724
+        },
+        {
+          "text": "or add a Category folder your previous",
+          "start": 25.743,
+          "end": 28.212
+        },
+        {
+          "text": "batch auto-saves with your choice of twenty-two",
+          "start": 28.104,
+          "end": 30.214
+        },
+        {
+          "text": "completion sounds",
+          "start": 30.094,
+          "end": 31.233
+        }
+      ]
+    },
+    {
+      "id": "modes",
+      "file": "vo-en-3.mp3",
+      "sceneStart": 32.09,
+      "sceneDuration": 18.98,
+      "voStart": 32.44,
+      "voDuration": 17.976,
+      "captions": [
+        {
+          "text": "Every document type is covered forty-six",
+          "start": 32.533,
+          "end": 35.095
+        },
+        {
+          "text": "kilobyte Petty Receipts ID Card Front and",
+          "start": 34.986,
+          "end": 37.907
+        },
+        {
+          "text": "Back Multi-Receipt split and Book Mode with",
+          "start": 37.799,
+          "end": 40.951
+        },
+        {
+          "text": "automatic curve flattening Turn on Light Boost",
+          "start": 40.843,
+          "end": 43.405
+        },
+        {
+          "text": "for dim desks and rigid Auto-Straighten keeps",
+          "start": 43.285,
+          "end": 46.588
+        },
+        {
+          "text": "tilted fast scans perfectly level without",
+          "start": 46.595,
+          "end": 49.285
+        },
+        {
+          "text": "distorting text",
+          "start": 49.176,
+          "end": 50.21
+        }
+      ]
+    },
+    {
+      "id": "editor",
+      "file": "vo-en-4.mp3",
+      "sceneStart": 51.07,
+      "sceneDuration": 16.86,
+      "voStart": 51.42,
+      "voDuration": 15.864,
+      "captions": [
+        {
+          "text": "Need a quick touch-up Double-click any scanned",
+          "start": 51.513,
+          "end": 53.936
+        },
+        {
+          "text": "page to open the full-screen Editor Zoom",
+          "start": 53.816,
+          "end": 56.598
+        },
+        {
+          "text": "in sketch notes highlight key lines whiteout",
+          "start": 56.489,
+          "end": 59.931
+        },
+        {
+          "text": "erase redact private info or add text",
+          "start": 59.811,
+          "end": 63.299
+        },
+        {
+          "text": "with instant rotate auto-straighten and full",
+          "start": 63.399,
+          "end": 66.447
+        },
+        {
+          "text": "undo",
+          "start": 66.501,
+          "end": 67.072
+        }
+      ]
+    },
+    {
+      "id": "ocrai",
+      "file": "vo-en-5.mp3",
+      "sceneStart": 67.93,
+      "sceneDuration": 17.56,
+      "voStart": 68.28,
+      "voDuration": 16.56,
+      "captions": [
+        {
+          "text": "Turn on offline OCR to make every",
+          "start": 68.373,
+          "end": 70.726
+        },
+        {
+          "text": "PDF searchable in English Malay and Chinese",
+          "start": 70.606,
+          "end": 74.303
+        },
+        {
+          "text": "with built-in QR and barcode detection Or",
+          "start": 74.426,
+          "end": 77.243
+        },
+        {
+          "text": "add your own Gemini API key for",
+          "start": 77.134,
+          "end": 80.009
+        },
+        {
+          "text": "one-click AI smart naming straight into your",
+          "start": 79.889,
+          "end": 83.365
+        },
+        {
+          "text": "local category folders",
+          "start": 83.245,
+          "end": 84.638
+        }
+      ]
+    },
+    {
+      "id": "install",
+      "file": "vo-en-6.mp3",
+      "sceneStart": 85.49,
+      "sceneDuration": 15.38,
+      "voStart": 85.84,
+      "voDuration": 14.376,
+      "captions": [
+        {
+          "text": "Go to docscanner.labbwork.com on Windows or Mac",
+          "start": 85.933,
+          "end": 90.254
+        },
+        {
+          "text": "Install as a desktop app in one",
+          "start": 90.493,
+          "end": 92.164
+        },
+        {
+          "text": "click or grab the Portable Offline ZIP",
+          "start": 92.044,
+          "end": 94.617
+        },
+        {
+          "text": "Plug in your GK222 right-click to sort",
+          "start": 94.879,
+          "end": 98.564
+        },
+        {
+          "text": "and scan effortlessly",
+          "start": 98.884,
+          "end": 99.999
+        }
+      ]
+    }
+  ],
+  "totalDuration": 100.87
+}

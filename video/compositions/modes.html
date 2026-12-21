@@ -1,0 +1,117 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #F7F7F5;
+      padding: 48px 88px 136px;
+      display: flex;
+      gap: 48px;
+      align-items: center;
+      overflow: hidden;
+    }
+    .md-left {
+      flex: 1.38;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 2px solid #D8DCE0;
+      box-shadow: 0 26px 60px rgba(20, 23, 26, 0.14);
+      background: #14171A;
+    }
+    .md-left img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .md-right {
+      flex: 0.86;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .md-kicker {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #2F855A;
+    }
+    .md-title {
+      font-size: 44px;
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+      color: #14171A;
+    }
+    .md-stat-card {
+      background: #FFFFFF;
+      border: 2px solid #B7E1CA;
+      border-radius: 18px;
+      padding: 18px 22px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+    .md-stat-num {
+      font-size: 52px;
+      font-weight: 700;
+      color: #1E6B45;
+      font-family: "JetBrains Mono", monospace;
+    }
+    .md-stat-label {
+      font-size: 18px;
+      color: #4B5563;
+      text-align: right;
+      line-height: 1.3;
+    }
+    .md-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .md-chip {
+      background: #FFFFFF;
+      border: 1.5px solid #E4E6E8;
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 18px;
+      font-weight: 600;
+      color: #14171A;
+    }
+    .md-chip-accent {
+      border-color: #F4C7C3;
+      background: #FFF8F7;
+      color: #9B1C1C;
+    }
+  </style>
+  <div id="root" data-composition-id="modes" data-width="1920" data-height="1080">
+    <div id="md-left" class="md-left">
+      <img src="assets/screen-v2-book-light.png" alt="Book Curve Fix and Light Boost" />
+    </div>
+    <div class="md-right">
+      <div id="md-kicker" class="md-kicker">Step 2 · Smart Modes, Light &amp; Auto-Tegak</div>
+      <h2 id="md-title" class="md-title">Books, Receipts, IDs — Always Straight &amp; Bright</h2>
+      <div id="md-stat" class="md-stat-card">
+        <div class="md-stat-num">46 KB</div>
+        <div class="md-stat-label">Petty Receipt Preset<br/>Zero-Shear Rigid Crop</div>
+      </div>
+      <div id="md-grid" class="md-grid">
+        <div class="md-chip">Book Curve Auto-Fix</div>
+        <div class="md-chip">ID Front + Back</div>
+        <div class="md-chip">Multi-Receipt Split</div>
+        <div class="md-chip">Light Boost &amp; Exposure</div>
+        <div class="md-chip md-chip-accent">Rigid Auto-Straighten</div>
+        <div class="md-chip md-chip-accent">Crisp White Fine-Print</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#md-left", { opacity: 0, x: -36 }, { opacity: 1, x: 0, duration: 0.6, ease: "power3.out" }, 0.15)
+      .fromTo("#md-kicker", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.35)
+      .fromTo("#md-title", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.55)
+      .fromTo("#md-stat", { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(1.4)" }, 1.1)
+      .fromTo("#md-grid", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 1.8);
+    window.__timelines["modes"] = tl;
+  </script>
+</template>

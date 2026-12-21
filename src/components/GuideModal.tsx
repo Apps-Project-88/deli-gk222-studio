@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { X, Download, Monitor, Apple, Keyboard, MousePointerClick, CheckCircle2, Play } from 'lucide-react';
 import { getStrings, type Lang } from '../lib/i18n';
 
@@ -18,8 +19,19 @@ export function GuideModal({
   onInstallPwa,
   onStartTour,
 }: GuideModalProps) {
+  const [videoLang, setVideoLang] = useState<'en' | 'bm'>(lang);
+
+  useEffect(() => {
+    if (open) setVideoLang(lang);
+  }, [open, lang]);
+
   if (!open) return null;
   const t = getStrings(lang);
+
+  const videoSrc = videoLang === 'bm' ? './media/explainer-bm.mp4' : './media/explainer.mp4';
+  const posterSrc =
+    videoLang === 'bm' ? './media/explainer-bm-poster.jpg' : './media/explainer-poster.jpg';
+  const trackSrc = videoLang === 'bm' ? './media/explainer.bm.vtt' : './media/explainer.en.vtt';
 
   return (
     <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4">
@@ -40,34 +52,67 @@ export function GuideModal({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* 1. Embedded Explainer Video */}
+          {/* 1. Embedded Explainer Video (EN + Bahasa Melayu Bangsar) */}
           <section className="space-y-2.5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="w-6 h-6 rounded-md bg-[#FFF5F4] text-[#D93829] flex items-center justify-center">
                   <Play className="w-3.5 h-3.5 fill-current" />
                 </span>
                 <h3 className="font-semibold text-[14px] text-[#14171A]">{t.explainerHeading}</h3>
               </div>
-              <button
-                onClick={() => {
-                  onClose();
-                  onStartTour();
-                }}
-                className="text-[12px] font-medium text-[#D93829] hover:underline cursor-pointer"
-              >
-                {t.replayTour}
-              </button>
+              <div className="flex items-center gap-3">
+                <div className="inline-flex items-center rounded-lg bg-[#F2F3F4] p-0.5 border border-[#E4E6E8] text-[11.5px]">
+                  <button
+                    type="button"
+                    onClick={() => setVideoLang('en')}
+                    className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
+                      videoLang === 'en'
+                        ? 'bg-[#14171A] text-white shadow-2xs'
+                        : 'text-[#4B5563] hover:text-[#14171A]'
+                    }`}
+                  >
+                    English Video
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVideoLang('bm')}
+                    className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
+                      videoLang === 'bm'
+                        ? 'bg-[#D93829] text-white shadow-2xs'
+                        : 'text-[#4B5563] hover:text-[#14171A]'
+                    }`}
+                  >
+                    Bahasa Melayu (Bangsar)
+                  </button>
+                </div>
+                <button
+                  onClick={() => {
+                    onClose();
+                    onStartTour();
+                  }}
+                  className="text-[12px] font-medium text-[#D93829] hover:underline cursor-pointer"
+                >
+                  {t.replayTour}
+                </button>
+              </div>
             </div>
             <div className="rounded-xl overflow-hidden bg-[#14171A] border border-[#E4E6E8] aspect-video shadow-sm">
               <video
+                key={videoLang}
                 controls
                 playsInline
                 preload="metadata"
-                poster="./media/explainer-poster.jpg"
+                poster={posterSrc}
                 className="w-full h-full object-contain bg-[#14171A]"
               >
-                <source src="./media/explainer.mp4" type="video/mp4" />
+                <source src={videoSrc} type="video/mp4" />
+                <track
+                  kind="subtitles"
+                  src={trackSrc}
+                  srcLang={videoLang === 'bm' ? 'ms' : 'en'}
+                  label={videoLang === 'bm' ? 'Bahasa Melayu (Bangsar)' : 'English'}
+                />
                 Your browser does not support HTML5 video.
               </video>
             </div>

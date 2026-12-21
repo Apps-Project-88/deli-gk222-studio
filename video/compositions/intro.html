@@ -8,49 +8,49 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 72px 110px;
+      padding: 44px 100px 132px;
       overflow: hidden;
     }
     .intro-badge {
       display: inline-flex;
       align-items: center;
       gap: 10px;
-      padding: 10px 22px;
+      padding: 8px 20px;
       border-radius: 999px;
       background: #FFFFFF;
       border: 1.5px solid #E4E6E8;
-      font-size: 20px;
+      font-size: 19px;
       font-weight: 600;
       color: #14171A;
-      margin-bottom: 22px;
+      margin-bottom: 16px;
     }
     .intro-dot {
-      width: 12px;
-      height: 12px;
+      width: 11px;
+      height: 11px;
       border-radius: 50%;
       background: #D93829;
     }
     .intro-title {
-      font-size: 64px;
+      font-size: 56px;
       font-weight: 700;
       letter-spacing: -0.03em;
       text-align: center;
       color: #14171A;
       line-height: 1.08;
-      margin-bottom: 14px;
+      margin-bottom: 10px;
     }
     .intro-sub {
-      font-size: 26px;
+      font-size: 23px;
       color: #4B5563;
       text-align: center;
-      margin-bottom: 34px;
+      margin-bottom: 24px;
     }
     .intro-frame {
-      width: 1260px;
-      border-radius: 22px;
+      width: 1220px;
+      border-radius: 20px;
       overflow: hidden;
       border: 2px solid #D8DCE0;
-      box-shadow: 0 32px 72px rgba(20, 23, 26, 0.16);
+      box-shadow: 0 28px 64px rgba(20, 23, 26, 0.16);
       background: #14171A;
     }
     .intro-frame img {
@@ -62,21 +62,21 @@
   <div id="root" data-composition-id="intro" data-width="1920" data-height="1080">
     <div id="intro-badge" class="intro-badge">
       <span class="intro-dot"></span>
-      <span>DeliScan Studio · GK222 English Edition</span>
+      <span>DeliScan Studio · GK222 · English &amp; Malay (Bangsar)</span>
     </div>
-    <h1 id="intro-title" class="intro-title">Your Deli GK222, Unlocked in Clean English</h1>
-    <p id="intro-sub" class="intro-sub">Zero Chinese drivers · Works on Windows &amp; Mac · Auto-crop &amp; continuous PDF scanning</p>
+    <h1 id="intro-title" class="intro-title">Your Deli GK222, Unlocked &amp; Super Easy</h1>
+    <p id="intro-sub" class="intro-sub">Zero Chinese drivers · Labeled buttons + hover tips · Windows &amp; Mac</p>
     <div id="intro-frame" class="intro-frame">
-      <img src="assets/screen-main.png" alt="DeliScan Studio main screen" />
+      <img src="assets/screen-v2-main.png" alt="DeliScan Studio main screen" />
     </div>
   </div>
   <script>
     const tl = gsap.timeline({ paused: true });
-    tl.fromTo("#intro-badge", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.15)
-      .fromTo("#intro-title", { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, 0.35)
-      .fromTo("#intro-sub", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.65)
-      .fromTo("#intro-frame", { opacity: 0, y: 42, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.75, ease: "power3.out" }, 0.95)
-      .to("#intro-frame", { scale: 1.02, duration: 5.5, ease: "none" }, 1.8);
+    tl.fromTo("#intro-badge", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.1)
+      .fromTo("#intro-title", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.3)
+      .fromTo("#intro-sub", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.55)
+      .fromTo("#intro-frame", { opacity: 0, y: 36, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.7, ease: "power3.out" }, 0.85)
+      .to("#intro-frame", { scale: 1.02, duration: 8.5, ease: "none" }, 1.6);
     window.__timelines["intro"] = tl;
   </script>
 </template>

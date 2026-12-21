@@ -22,7 +22,10 @@ function addDirRecursive(baseDir, relPrefix) {
       if (entry.name === 'downloads') continue;
       addDirRecursive(full, rel);
     } else {
-      // Keep offline ZIP nimble; include explainer video if under 8 MB
+      // Keep offline ZIP nimble (< 6 MB); skip secondary BM video inside ZIP (both stay live online)
+      if (rel.endsWith('explainer-bm.mp4')) {
+        continue;
+      }
       if (rel.endsWith('explainer.mp4') && fs.statSync(full).size > 8 * 1024 * 1024) {
         continue;
       }

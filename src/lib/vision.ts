@@ -151,31 +151,134 @@ export function detectDocumentQuad(
   const areaRatio = bestPixels.length / (w * h);
   if (areaRatio < 0.06 || areaRatio > 0.96) return null;
 
-  // 3. Extract 4 extreme corners using sum/diff projections (TL, TR, BR, BL)
-  let tl = { x: w, y: h, score: Infinity };
-  let tr = { x: 0, y: h, score: -Infinity };
-  let br = { x: 0, y: 0, score: -Infinity };
-  let bl = { x: w, y: 0, score: Infinity };
-
+  // 3. Collect boundary pixels of the paper component and compute 2D Convex Hull
+  const boundary: Array<[number, number]> = [];
   for (let i = 0; i < bestPixels.length; i++) {
     const p = bestPixels[i];
     const x = p % w;
     const y = (p - x) / w;
-    const s = x + y;
-    const d = x - y;
-    if (s < tl.score) tl = { x, y, score: s };
-    if (d > tr.score) tr = { x, y, score: d };
-    if (s > br.score) br = { x, y, score: s };
-    if (d < bl.score) bl = { x, y, score: d };
+    if (
+      x === 0 ||
+      x === w - 1 ||
+      y === 0 ||
+      y === h - 1 ||
+      !mask[p - 1] ||
+      !mask[p + 1] ||
+      !mask[p - w] ||
+      !mask[p + w]
+    ) {
+      boundary.push([x, y]);
+    }
+  }
+  if (boundary.length < 4) return null;
+
+  // Andrew's monotone chain convex hull
+  boundary.sort((a, b) => (a[0] === b[0] ? a[1] - b[1] : a[0] - b[0]));
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) =>
+    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+
+  const lower: Array<[number, number]> = [];
+  for (const pt of boundary) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], pt) <= 0) {
+      lower.pop();
+    }
+    lower.push(pt);
+  }
+  const upper: Array<[number, number]> = [];
+  for (let i = boundary.length - 1; i >= 0; i--) {
+    const pt = boundary[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], pt) <= 0) {
+      upper.pop();
+    }
+    upper.push(pt);
+  }
+  lower.pop();
+  upper.pop();
+  const hull = lower.concat(upper);
+  if (hull.length < 3) return null;
+
+  // 4. Rotating Calipers: find exact Minimum-Area RIGID 90° Rectangle enclosing the paper
+  // This guarantees ZERO perspective shear and preserves exact original text/table geometry!
+  let bestArea = Infinity;
+  let bestCorners: Array<[number, number]> | null = null;
+
+  for (let i = 0; i < hull.length; i++) {
+    const p1 = hull[i];
+    const p2 = hull[(i + 1) % hull.length];
+    const dx = p2[0] - p1[0];
+    const dy = p2[1] - p1[1];
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-6) continue;
+    const ux = dx / len;
+    const uy = dy / len;
+    const vx = -uy;
+    const vy = ux;
+
+    let minU = Infinity,
+      maxU = -Infinity,
+      minV = Infinity,
+      maxV = -Infinity;
+    for (let j = 0; j < hull.length; j++) {
+      const px = hull[j][0];
+      const py = hull[j][1];
+      const pu = px * ux + py * uy;
+      const pv = px * vx + py * vy;
+      if (pu < minU) minU = pu;
+      if (pu > maxU) maxU = pu;
+      if (pv < minV) minV = pv;
+      if (pv > maxV) maxV = pv;
+    }
+
+    const area = (maxU - minU) * (maxV - minV);
+    if (area < bestArea) {
+      bestArea = area;
+      // Add tiny 0.5% outward safety pad so border text is never sliced off
+      const padU = (maxU - minU) * 0.005;
+      const padV = (maxV - minV) * 0.005;
+      const u0 = minU - padU;
+      const u1 = maxU + padU;
+      const v0 = minV - padV;
+      const v1 = maxV + padV;
+      bestCorners = [
+        [u0 * ux + v0 * vx, u0 * uy + v0 * vy],
+        [u1 * ux + v0 * vx, u1 * uy + v0 * vy],
+        [u1 * ux + v1 * vx, u1 * uy + v1 * vy],
+        [u0 * ux + v1 * vx, u0 * uy + v1 * vy],
+      ];
+    }
   }
 
-  // Slight inward trim (0.3%) to keep dark mat fringe out
-  const clamp = (v: number) => Math.max(0.005, Math.min(0.995, v));
+  if (!bestCorners) return null;
+
+  // Order rigid corners strictly clockwise starting from Top-Left (smallest x+y)
+  const cx = bestCorners.reduce((s, p) => s + p[0], 0) / 4;
+  const cy = bestCorners.reduce((s, p) => s + p[1], 0) / 4;
+  const sorted = [...bestCorners].sort(
+    (a, b) => Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx)
+  );
+  // Rotate sorted list so index 0 is the corner closest to top-left (min x + y)
+  let tlIdx = 0;
+  let bestSum = Infinity;
+  for (let i = 0; i < 4; i++) {
+    const s = sorted[i][0] + sorted[i][1];
+    if (s < bestSum) {
+      bestSum = s;
+      tlIdx = i;
+    }
+  }
+  const ordered = [
+    sorted[tlIdx],
+    sorted[(tlIdx + 1) % 4],
+    sorted[(tlIdx + 2) % 4],
+    sorted[(tlIdx + 3) % 4],
+  ];
+
+  const clamp = (v: number) => Math.max(0.003, Math.min(0.997, v));
   const quad: QuadPoints = [
-    { x: clamp(tl.x / w), y: clamp(tl.y / h) },
-    { x: clamp(tr.x / w), y: clamp(tr.y / h) },
-    { x: clamp(br.x / w), y: clamp(br.y / h) },
-    { x: clamp(bl.x / w), y: clamp(bl.y / h) },
+    { x: clamp(ordered[0][0] / w), y: clamp(ordered[0][1] / h) },
+    { x: clamp(ordered[1][0] / w), y: clamp(ordered[1][1] / h) },
+    { x: clamp(ordered[2][0] / w), y: clamp(ordered[2][1] / h) },
+    { x: clamp(ordered[3][0] / w), y: clamp(ordered[3][1] / h) },
   ];
 
   // Validate quad sanity (non-degenerate width/height)
@@ -366,10 +469,10 @@ export function enhanceDocument(source: HTMLCanvasElement, filter: FilterMode): 
       let g = (d[i + 1] / bgG) * 255;
       let b = (d[i + 2] / bgB) * 255;
 
-      // Clean white-point snap & slight dark-text boost
-      r = r > 224 ? 255 : Math.max(0, (r - 18) * 1.12);
-      g = g > 224 ? 255 : Math.max(0, (g - 18) * 1.12);
-      b = b > 224 ? 255 : Math.max(0, (b - 18) * 1.12);
+      // Gentle white-point snap (238) + midtone darkening so fine gray print & table borders stay crisp
+      r = r > 238 ? 255 : Math.max(0, Math.pow(Math.min(1, r / 238), 1.22) * 238);
+      g = g > 238 ? 255 : Math.max(0, Math.pow(Math.min(1, g / 238), 1.22) * 238);
+      b = b > 238 ? 255 : Math.max(0, Math.pow(Math.min(1, b / 238), 1.22) * 238);
 
       d[i] = r > 255 ? 255 : r;
       d[i + 1] = g > 255 ? 255 : g;
@@ -1193,8 +1296,8 @@ export function detectSkewAngle(source: HTMLCanvasElement): { angleDeg: number; 
   let bestAngle = 0;
   let bestEnergy = zeroEnergy;
 
-  // Stage 1: Coarse sweep -20°..+20° (step 1°)
-  for (let deg = -20; deg <= 20; deg += 1) {
+  // Stage 1: Coarse sweep -18°..+18° (step 0.8°)
+  for (let deg = -18; deg <= 18; deg += 0.8) {
     const e = scoreAngle(deg);
     if (e > bestEnergy) {
       bestEnergy = e;
@@ -1202,10 +1305,10 @@ export function detectSkewAngle(source: HTMLCanvasElement): { angleDeg: number; 
     }
   }
 
-  // Stage 2: Fine sweep ±1.25° (step 0.25°)
-  const fineStart = Math.max(-20, bestAngle - 1.25);
-  const fineEnd = Math.min(20, bestAngle + 1.25);
-  for (let deg = fineStart; deg <= fineEnd; deg += 0.25) {
+  // Stage 2: Fine sweep ±1.0° (step 0.2°)
+  const fineStart = Math.max(-18, bestAngle - 1.0);
+  const fineEnd = Math.min(18, bestAngle + 1.0);
+  for (let deg = fineStart; deg <= fineEnd; deg += 0.2) {
     const e = scoreAngle(deg);
     if (e > bestEnergy) {
       bestEnergy = e;
@@ -1214,7 +1317,7 @@ export function detectSkewAngle(source: HTMLCanvasElement): { angleDeg: number; 
   }
 
   const gainRatio = zeroEnergy > 0 ? bestEnergy / zeroEnergy : 1;
-  if (Math.abs(bestAngle) < 0.5 || gainRatio < 1.03) {
+  if (Math.abs(bestAngle) < 0.35 || gainRatio < 1.018) {
     return { angleDeg: 0, confidence: 0 };
   }
 
@@ -1225,7 +1328,8 @@ export function detectSkewAngle(source: HTMLCanvasElement): { angleDeg: number; 
 }
 
 /**
- * Rotates a document canvas cleanly to remove skew while preserving white paper background.
+ * Rigidly rotates a document canvas cleanly onto an expanded white background
+ * so zero corners or text lines near the edge are ever clipped or sheared.
  */
 export function autoDeskewCanvas(
   source: HTMLCanvasElement,
@@ -1234,22 +1338,28 @@ export function autoDeskewCanvas(
   const angleDeg =
     manualAngleDeg !== undefined ? manualAngleDeg : detectSkewAngle(source).angleDeg;
 
-  if (Math.abs(angleDeg) < 0.4) {
+  if (Math.abs(angleDeg) < 0.35) {
     return { canvas: source, angleDeg: 0 };
   }
 
   const w = source.width;
   const h = source.height;
   const rad = (-angleDeg * Math.PI) / 180;
+  const absCos = Math.abs(Math.cos(rad));
+  const absSin = Math.abs(Math.sin(rad));
+  // Expand canvas slightly so rotated document corners are never cut off
+  const outW = Math.ceil(w * absCos + h * absSin);
+  const outH = Math.ceil(w * absSin + h * absCos);
+
   const out = document.createElement('canvas');
-  out.width = w;
-  out.height = h;
+  out.width = outW;
+  out.height = outH;
   const ctx = out.getContext('2d')!;
   ctx.fillStyle = '#FFFFFF';
-  ctx.fillRect(0, 0, w, h);
+  ctx.fillRect(0, 0, outW, outH);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.translate(w / 2, h / 2);
+  ctx.translate(outW / 2, outH / 2);
   ctx.rotate(rad);
   ctx.drawImage(source, -w / 2, -h / 2);
 

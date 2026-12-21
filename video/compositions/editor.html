@@ -1,0 +1,85 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #14171A;
+      color: #FFFFFF;
+      padding: 44px 96px 132px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      overflow: hidden;
+    }
+    .ed-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .ed-kicker {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #60A5FA;
+      margin-bottom: 6px;
+    }
+    .ed-title {
+      font-size: 44px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+    .ed-tools {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .ed-pill {
+      padding: 8px 16px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 17px;
+      color: #E5E7EB;
+    }
+    .ed-frame {
+      width: 1380px;
+      margin: 0 auto;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+    }
+    .ed-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+  </style>
+  <div id="root" data-composition-id="editor" data-width="1920" data-height="1080">
+    <div id="ed-top" class="ed-top">
+      <div>
+        <div class="ed-kicker">Step 3 · Double-Click Full-Screen Editor</div>
+        <h2 class="ed-title">Zoom, Sketch, Highlight, Erase &amp; Redact</h2>
+      </div>
+      <div class="ed-tools">
+        <div class="ed-pill">Zoom 35–350%</div>
+        <div class="ed-pill">Whiteout &amp; Redact</div>
+        <div class="ed-pill">Rotate &amp; Auto-Tegak</div>
+        <div class="ed-pill">Undo / Redo</div>
+      </div>
+    </div>
+    <div id="ed-frame" class="ed-frame">
+      <img src="assets/screen-v2-editor.png" alt="Full-screen Page Editor" />
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#ed-top", { opacity: 0, y: -14 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.1)
+      .fromTo("#ed-frame", { opacity: 0, y: 30, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.65, ease: "power3.out" }, 0.4)
+      .to("#ed-frame", { scale: 1.02, duration: 9.0, ease: "none" }, 1.2);
+    window.__timelines["editor"] = tl;
+  </script>
+</template>
