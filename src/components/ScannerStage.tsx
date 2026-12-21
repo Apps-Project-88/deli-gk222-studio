@@ -18,16 +18,27 @@ import {
   FileText,
   Sparkles,
   RefreshCw,
+  Sun,
+  Flashlight,
+  RotateCcw,
 } from 'lucide-react';
 import type {
   CameraInfo,
   CompressionProfileId,
   FilterMode,
+  LightingPresetId,
+  LightingState,
   QuadPoints,
   ScanMode,
   TriggerMode,
 } from '../types';
 import { COMPRESSION_PROFILES, type MotionState } from '../lib/vision';
+import {
+  buildSoftwareCssFilter,
+  DEFAULT_LIGHTING,
+  LIGHTING_PRESETS,
+  type HardwareLightCapabilities,
+} from '../lib/lighting';
 import type { DemoDocKind } from '../lib/camera';
 
 interface ScannerStageProps {
@@ -40,8 +51,8 @@ interface ScannerStageProps {
   demoDoc: DemoDocKind;
   rotation: 0 | 90 | 180 | 270;
   mirror: boolean;
-  brightness: number;
-  contrast: number;
+  lighting: LightingState;
+  lightCaps: HardwareLightCapabilities;
   autoCrop: boolean;
   soundEnabled: boolean;
   liveQuad: QuadPoints | null;
@@ -65,8 +76,9 @@ interface ScannerStageProps {
   onChangeDemoDoc: (doc: DemoDocKind) => void;
   onRotate: () => void;
   onToggleMirror: () => void;
-  onChangeBrightness: (v: number) => void;
-  onChangeContrast: (v: number) => void;
+  onChangeLighting: (patch: Partial<LightingState>) => void;
+  onSelectLightingPreset: (preset: Exclude<LightingPresetId, 'custom'>) => void;
+  onResetLighting: () => void;
   onToggleAutoCrop: () => void;
   onToggleSound: () => void;
   onChangeTriggerMode: (mode: TriggerMode) => void;
@@ -90,8 +102,8 @@ export function ScannerStage({
   demoDoc,
   rotation,
   mirror,
-  brightness,
-  contrast,
+  lighting,
+  lightCaps,
   autoCrop,
   soundEnabled,
   liveQuad,
@@ -115,8 +127,9 @@ export function ScannerStage({
   onChangeDemoDoc,
   onRotate,
   onToggleMirror,
-  onChangeBrightness,
-  onChangeContrast,
+  onChangeLighting,
+  onSelectLightingPreset,
+  onResetLighting,
   onToggleAutoCrop,
   onToggleSound,
   onChangeTriggerMode,
@@ -130,13 +143,26 @@ export function ScannerStage({
   onCanvasLeftClick,
 }: ScannerStageProps) {
   const [showCameraPopover, setShowCameraPopover] = useState(false);
+  const [showLightPopover, setShowLightPopover] = useState(false);
+
+  const softwareFilter = buildSoftwareCssFilter(lighting, lightCaps);
+  const isCustomLight =
+    lighting.preset !== 'auto' ||
+    !lighting.autoExposure ||
+    !lighting.autoWhiteBalance ||
+    lighting.brightness !== DEFAULT_LIGHTING.brightness ||
+    lighting.contrast !== DEFAULT_LIGHTING.contrast ||
+    lighting.glareReduction ||
+    lighting.torch;
+
+  const activePresetLabel =
+    lighting.preset === 'custom'
+      ? 'Custom'
+      : LIGHTING_PRESETS[lighting.preset]?.shortLabel || 'Auto';
 
   const transformStyle = {
     transform: `${mirror ? 'scaleX(-1) ' : ''}rotate(${rotation}deg)`,
-    filter:
-      brightness !== 100 || contrast !== 100
-        ? `brightness(${brightness}%) contrast(${contrast}%)`
-        : undefined,
+    filter: softwareFilter || undefined,
   };
 
   return (
@@ -298,11 +324,31 @@ export function ScannerStage({
           </div>
         )}
 
-        {/* Camera Controls Popover Button (Bottom-Right of Viewfinder) */}
+        {/* Camera & Light Controls Popover Bar (Bottom-Right of Viewfinder) */}
         <div
           onClick={(e) => e.stopPropagation()}
           className="absolute bottom-3 right-3 z-20 flex items-center gap-1.5"
         >
+          {/* Dedicated Light & Exposure Control Button */}
+          <button
+            data-tour="light-control"
+            onClick={() => {
+              setShowLightPopover((v) => !v);
+              setShowCameraPopover(false);
+            }}
+            title="Adjust GK222 Light, Exposure, White Balance & Anti-Glare"
+            className={`h-8 px-2.5 rounded-lg border backdrop-blur-md flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer transition-colors ${
+              showLightPopover
+                ? 'bg-white text-[#14171A] border-white shadow-md'
+                : isCustomLight
+                  ? 'bg-[#D97706]/90 border-[#FCD34D]/60 text-white'
+                  : 'bg-black/65 hover:bg-black/85 border-white/15 text-white/95'
+            }`}
+          >
+            <Sun className="w-3.5 h-3.5" />
+            <span>Light: {activePresetLabel}</span>
+          </button>
+
           <button
             onClick={onRotate}
             title="Rotate Camera 90°"
@@ -334,8 +380,11 @@ export function ScannerStage({
           </button>
 
           <button
-            onClick={() => setShowCameraPopover((v) => !v)}
-            title="Camera Picker & Exposure Controls"
+            onClick={() => {
+              setShowCameraPopover((v) => !v);
+              setShowLightPopover(false);
+            }}
+            title="Camera Picker & Mirror Flip"
             className={`h-8 w-8 rounded-lg border backdrop-blur-md flex items-center justify-center cursor-pointer ${
               showCameraPopover
                 ? 'bg-white text-[#14171A] border-white'
@@ -345,10 +394,232 @@ export function ScannerStage({
             <SlidersHorizontal className="w-3.5 h-3.5" />
           </button>
 
+          {/* Floating Light & Exposure Panel */}
+          {showLightPopover && (
+            <div className="absolute bottom-10 right-0 w-80 bg-white rounded-xl border border-[#D8DCE0] shadow-2xl p-3.5 text-[12px] text-[#14171A] space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Sun className="w-4 h-4 text-[#D97706]" />
+                  <span className="font-semibold text-[12.5px]">Light &amp; Exposure</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full border ${
+                      lightCaps.hasHardwareControls && !isDemoMode
+                        ? 'bg-[#F0F9F4] text-[#1E6B45] border-[#B7E1CA]'
+                        : 'bg-[#F7F7F5] text-[#6B7280] border-[#E4E6E8]'
+                    }`}
+                  >
+                    {lightCaps.hasHardwareControls && !isDemoMode ? 'GK222 Sensor Sync' : 'Software Light'}
+                  </span>
+                  <button
+                    onClick={onResetLighting}
+                    title="Reset all lighting to Auto"
+                    className="text-[11px] text-[#D93829] hover:underline flex items-center gap-0.5 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    Reset
+                  </button>
+                </div>
+              </div>
+
+              {/* 5 Instant Lighting Presets */}
+              <div className="grid grid-cols-3 gap-1">
+                {(Object.keys(LIGHTING_PRESETS) as Array<Exclude<LightingPresetId, 'custom'>>).map(
+                  (pid) => {
+                    const p = LIGHTING_PRESETS[pid];
+                    const active = lighting.preset === pid;
+                    return (
+                      <button
+                        key={pid}
+                        onClick={() => onSelectLightingPreset(pid)}
+                        title={p.description}
+                        className={`px-2 py-1.5 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#14171A] text-white border-[#14171A]'
+                            : 'bg-[#F7F7F5] text-[#4B5563] border-[#E4E6E8] hover:border-[#9CA3AF]'
+                        }`}
+                      >
+                        {p.shortLabel}
+                      </button>
+                    );
+                  }
+                )}
+              </div>
+
+              {/* Optional Hardware Torch Toggle */}
+              {lightCaps.torch && !isDemoMode && (
+                <button
+                  onClick={() => onChangeLighting({ torch: !lighting.torch, preset: 'custom' })}
+                  className={`w-full py-1.5 px-3 rounded-lg border text-[12px] font-semibold flex items-center justify-between cursor-pointer ${
+                    lighting.torch
+                      ? 'bg-[#FEF3C7] border-[#F59E0B] text-[#92400E]'
+                      : 'bg-[#F7F7F5] border-[#E4E6E8] text-[#4B5563]'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5">
+                    <Flashlight className="w-3.5 h-3.5" />
+                    Hardware LED Fill Light
+                  </span>
+                  <span className="font-mono-num text-[11px]">{lighting.torch ? 'ON' : 'OFF'}</span>
+                </button>
+              )}
+
+              {/* Exposure / Light Level */}
+              <div className="space-y-2 pt-1 border-t border-[#EFEFEF]">
+                <div>
+                  <div className="flex items-center justify-between text-[11px] mb-1">
+                    <span className="font-medium text-[#374151]">Exposure (Light Level)</span>
+                    <label className="flex items-center gap-1 text-[10.5px] text-[#6B7280] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={lighting.autoExposure}
+                        onChange={(e) =>
+                          onChangeLighting({ autoExposure: e.target.checked, preset: 'custom' })
+                        }
+                        className="accent-[#D93829]"
+                      />
+                      Auto
+                    </label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={lighting.exposure}
+                      onChange={(e) =>
+                        onChangeLighting({
+                          autoExposure: false,
+                          exposure: Number(e.target.value),
+                          preset: 'custom',
+                        })
+                      }
+                      className="flex-1 accent-[#D97706]"
+                    />
+                    <span className="w-9 text-right font-mono-num text-[11px] text-[#4B5563]">
+                      {lighting.autoExposure ? 'Auto' : `${lighting.exposure}%`}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Brightness */}
+                <div>
+                  <div className="flex justify-between text-[11px] text-[#4B5563] mb-0.5">
+                    <span>Brightness</span>
+                    <span className="font-mono-num">{lighting.brightness}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={50}
+                    max={160}
+                    value={lighting.brightness}
+                    onChange={(e) =>
+                      onChangeLighting({ brightness: Number(e.target.value), preset: 'custom' })
+                    }
+                    className="w-full accent-[#D93829]"
+                  />
+                </div>
+
+                {/* Contrast */}
+                <div>
+                  <div className="flex justify-between text-[11px] text-[#4B5563] mb-0.5">
+                    <span>Contrast</span>
+                    <span className="font-mono-num">{lighting.contrast}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={60}
+                    max={160}
+                    value={lighting.contrast}
+                    onChange={(e) =>
+                      onChangeLighting({ contrast: Number(e.target.value), preset: 'custom' })
+                    }
+                    className="w-full accent-[#D93829]"
+                  />
+                </div>
+
+                {/* White Balance Color Temperature */}
+                <div>
+                  <div className="flex items-center justify-between text-[11px] mb-1">
+                    <span className="text-[#4B5563]">White Balance (Warm ↔ Cool)</span>
+                    <label className="flex items-center gap-1 text-[10.5px] text-[#6B7280] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={lighting.autoWhiteBalance}
+                        onChange={(e) =>
+                          onChangeLighting({ autoWhiteBalance: e.target.checked, preset: 'custom' })
+                        }
+                        className="accent-[#D93829]"
+                      />
+                      Auto
+                    </label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="range"
+                      min={2800}
+                      max={6500}
+                      step={100}
+                      value={lighting.colorTemperature}
+                      onChange={(e) =>
+                        onChangeLighting({
+                          autoWhiteBalance: false,
+                          colorTemperature: Number(e.target.value),
+                          preset: 'custom',
+                        })
+                      }
+                      className="flex-1 accent-[#2563EB]"
+                    />
+                    <span className="w-12 text-right font-mono-num text-[11px] text-[#4B5563]">
+                      {lighting.autoWhiteBalance ? 'Auto' : `${lighting.colorTemperature}K`}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Sharpness */}
+                <div>
+                  <div className="flex justify-between text-[11px] text-[#4B5563] mb-0.5">
+                    <span>Sensor Sharpness</span>
+                    <span className="font-mono-num">{lighting.sharpness} / 6</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={6}
+                    step={1}
+                    value={lighting.sharpness}
+                    onChange={(e) =>
+                      onChangeLighting({ sharpness: Number(e.target.value), preset: 'custom' })
+                    }
+                    className="w-full accent-[#14171A]"
+                  />
+                </div>
+              </div>
+
+              {/* Anti-Glare Highlight Control */}
+              <label className="flex items-center gap-2 pt-1.5 border-t border-[#EFEFEF] text-[11.5px] text-[#374151] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={lighting.glareReduction}
+                  onChange={(e) =>
+                    onChangeLighting({ glareReduction: e.target.checked, preset: 'custom' })
+                  }
+                  className="accent-[#D93829]"
+                />
+                <span>Anti-Glare mode (glossy IDs &amp; thermal receipts)</span>
+              </label>
+
+              <p className="text-[10px] leading-snug text-[#6B7280] bg-[#F7F7F5] rounded-lg px-2.5 py-1.5 border border-[#EFEFEF]">
+                Tip: Use the GK222 arm&apos;s touch button for physical LED intensity, and these controls for live sensor exposure, white balance &amp; glare.
+              </p>
+            </div>
+          )}
+
           {showCameraPopover && (
             <div className="absolute bottom-10 right-0 w-72 bg-white rounded-xl border border-[#D8DCE0] shadow-2xl p-3.5 text-[12px] text-[#14171A] space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-[12.5px]">Camera &amp; Optics</span>
+                <span className="font-semibold text-[12.5px]">Camera Source</span>
                 <button
                   onClick={onRefreshCameras}
                   className="text-[11px] text-[#4B5563] hover:text-[#14171A] flex items-center gap-1 cursor-pointer"
@@ -374,37 +645,6 @@ export function ScannerStage({
                 <option value="__demo__">Demo Scanner Mat (No Hardware)</option>
               </select>
 
-              <div className="space-y-2">
-                <div>
-                  <div className="flex justify-between text-[11px] text-[#4B5563] mb-0.5">
-                    <span>Brightness</span>
-                    <span className="font-mono-num">{brightness}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={60}
-                    max={150}
-                    value={brightness}
-                    onChange={(e) => onChangeBrightness(Number(e.target.value))}
-                    className="w-full accent-[#D93829]"
-                  />
-                </div>
-                <div>
-                  <div className="flex justify-between text-[11px] text-[#4B5563] mb-0.5">
-                    <span>Contrast</span>
-                    <span className="font-mono-num">{contrast}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={60}
-                    max={160}
-                    value={contrast}
-                    onChange={(e) => onChangeContrast(Number(e.target.value))}
-                    className="w-full accent-[#D93829]"
-                  />
-                </div>
-              </div>
-
               <div className="flex items-center justify-between pt-1 border-t border-[#EFEFEF]">
                 <button
                   onClick={onToggleMirror}
@@ -419,12 +659,12 @@ export function ScannerStage({
                 </button>
                 <button
                   onClick={() => {
-                    onChangeBrightness(100);
-                    onChangeContrast(100);
+                    setShowCameraPopover(false);
+                    setShowLightPopover(true);
                   }}
-                  className="text-[11px] text-[#D93829] hover:underline cursor-pointer"
+                  className="text-[11px] text-[#D97706] font-medium hover:underline cursor-pointer"
                 >
-                  Reset Optics
+                  Open Light Controls →
                 </button>
               </div>
             </div>

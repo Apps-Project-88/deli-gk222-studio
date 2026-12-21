@@ -4,6 +4,27 @@ export type ScanMode = 'standard' | 'id-card' | 'multi-receipt' | 'book-split';
 
 export type FilterMode = 'crisp' | 'original' | 'bw' | 'grayscale';
 
+export type LightingPresetId =
+  | 'auto'
+  | 'bright-office'
+  | 'dim-desk'
+  | 'anti-glare'
+  | 'warm-lamp'
+  | 'custom';
+
+export interface LightingState {
+  preset: LightingPresetId;
+  autoExposure: boolean;
+  exposure: number; // 0..100 (50 = neutral)
+  brightness: number; // 50..160 (100 = neutral)
+  contrast: number; // 60..160 (100 = neutral)
+  autoWhiteBalance: boolean;
+  colorTemperature: number; // 2800..6500 K (4600 = neutral)
+  sharpness: number; // 0..6 (3 = neutral)
+  glareReduction: boolean;
+  torch: boolean;
+}
+
 export type CompressionProfileId = 'receipt' | 'balanced' | 'sharp' | 'raw';
 
 export interface CompressionProfile {

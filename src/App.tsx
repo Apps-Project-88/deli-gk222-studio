@@ -6,6 +6,8 @@ import type {
   CompressionProfileId,
   ContextMenuState,
   FilterMode,
+  LightingPresetId,
+  LightingState,
   QuadPoints,
   SavedDocument,
   ScanMode,
@@ -36,6 +38,15 @@ import {
   type MotionState,
   splitBookSpread,
 } from './lib/vision';
+import {
+  applyTrackLighting,
+  buildSoftwareCssFilter,
+  DEFAULT_LIGHTING,
+  EMPTY_LIGHT_CAPS,
+  LIGHTING_PRESETS,
+  probeTrackLightCapabilities,
+  type HardwareLightCapabilities,
+} from './lib/lighting';
 import { detectBarcodesAndQr, runOfflineOcr } from './lib/ocr';
 import { buildSearchablePdf } from './lib/pdf';
 import {
@@ -135,8 +146,11 @@ export default function App() {
 
   const [rotation, setRotation] = useState<0 | 90 | 180 | 270>(0);
   const [mirror, setMirror] = useState(false);
-  const [brightness, setBrightness] = useState(100);
-  const [contrast, setContrast] = useState(100);
+  const [lighting, setLighting] = useState<LightingState>(() => ({
+    ...DEFAULT_LIGHTING,
+    ...loadJson('deliscan_lighting_v1', {}),
+  }));
+  const [lightCaps, setLightCaps] = useState<HardwareLightCapabilities>(EMPTY_LIGHT_CAPS);
   const [liveQuad, setLiveQuad] = useState<QuadPoints | null>(null);
 
   // Scanning workflow state
@@ -212,6 +226,23 @@ export default function App() {
     }
   }, [settings]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem('deliscan_lighting_v1', JSON.stringify(lighting));
+    } catch {
+      // ignore
+    }
+  }, [lighting]);
+
+  // Apply hardware GK222 lighting constraints smoothly (60ms debounce)
+  useEffect(() => {
+    if (!isCameraActive || isDemoMode || !lightCaps.hasHardwareControls) return;
+    const t = setTimeout(() => {
+      applyTrackLighting(streamRef.current, lighting, lightCaps);
+    }, 60);
+    return () => clearTimeout(t);
+  }, [isCameraActive, isDemoMode, lightCaps, lighting]);
+
   // Listen for PWA install prompt
   useEffect(() => {
     const handler = (e: Event) => {
@@ -245,6 +276,7 @@ export default function App() {
       }
       setDemoDoc(kind);
       setIsDemoMode(true);
+      setLightCaps(EMPTY_LIGHT_CAPS);
       setIsCameraActive(true);
       setCameraError(null);
       setCameraLabel('Demo Scanner Mat');
@@ -284,6 +316,11 @@ export default function App() {
         setSelectedCameraId(activeId);
         setCameraLabel(deviceLabel);
         setCameraRes(`${width}×${height}`);
+        const caps = probeTrackLightCapabilities(stream);
+        setLightCaps(caps);
+        if (caps.hasHardwareControls) {
+          applyTrackLighting(stream, lighting, caps);
+        }
         setIsCameraActive(true);
       } catch (err) {
         setIsCameraActive(false);
@@ -412,7 +449,14 @@ export default function App() {
     setTimeout(() => setShutterFlash(false), 240);
 
     try {
-      const frame = captureVideoFrame(vid, rotation, mirror, brightness, contrast);
+      const softwareFilter = buildSoftwareCssFilter(lighting, lightCaps);
+      const frame = captureVideoFrame(
+        vid,
+        rotation,
+        mirror,
+        softwareFilter,
+        lighting.glareReduction
+      );
       const newPages: ScannedPage[] = [];
 
       if (scanMode === 'id-card') {
@@ -500,12 +544,12 @@ export default function App() {
       setIsCapturing(false);
     }
   }, [
-    brightness,
     buildPageFromCanvas,
-    contrast,
     idFrontCanvas,
     isCapturing,
     isDemoMode,
+    lightCaps,
+    lighting,
     mirror,
     pages.length,
     rotation,
@@ -877,8 +921,8 @@ export default function App() {
           demoDoc={demoDoc}
           rotation={rotation}
           mirror={mirror}
-          brightness={brightness}
-          contrast={contrast}
+          lighting={lighting}
+          lightCaps={lightCaps}
           autoCrop={settings.autoCrop}
           soundEnabled={settings.soundEnabled}
           liveQuad={liveQuad}
@@ -905,8 +949,15 @@ export default function App() {
           }}
           onRotate={() => setRotation((r) => ((r + 90) % 360) as 0 | 90 | 180 | 270)}
           onToggleMirror={() => setMirror((m) => !m)}
-          onChangeBrightness={setBrightness}
-          onChangeContrast={setContrast}
+          onChangeLighting={(patch) => setLighting((prev) => ({ ...prev, ...patch }))}
+          onSelectLightingPreset={(pid: Exclude<LightingPresetId, 'custom'>) => {
+            setLighting((prev) => ({ ...prev, ...LIGHTING_PRESETS[pid].patch }));
+            showToast(`Light preset → ${LIGHTING_PRESETS[pid].label}`, 'info');
+          }}
+          onResetLighting={() => {
+            setLighting({ ...DEFAULT_LIGHTING });
+            showToast('Lighting reset to Auto.', 'info');
+          }}
           onToggleAutoCrop={() => setSettings((s) => ({ ...s, autoCrop: !s.autoCrop }))}
           onToggleSound={() => setSettings((s) => ({ ...s, soundEnabled: !s.soundEnabled }))}
           onChangeTriggerMode={(mode) => {

@@ -102,8 +102,8 @@ export function captureVideoFrame(
   video: HTMLVideoElement,
   rotationDeg: 0 | 90 | 180 | 270,
   mirror: boolean,
-  brightness = 100,
-  contrast = 100
+  filterCss = '',
+  glareReduction = false
 ): HTMLCanvasElement {
   const vw = video.videoWidth || 1600;
   const vh = video.videoHeight || 1200;
@@ -117,14 +117,30 @@ export function captureVideoFrame(
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
 
   ctx.save();
-  if (brightness !== 100 || contrast !== 100) {
-    ctx.filter = `brightness(${brightness}%) contrast(${contrast}%)`;
+  if (filterCss) {
+    ctx.filter = filterCss;
   }
   ctx.translate(outW / 2, outH / 2);
   if (rotationDeg) ctx.rotate((rotationDeg * Math.PI) / 180);
   if (mirror) ctx.scale(-1, 1);
   ctx.drawImage(video, -vw / 2, -vh / 2, vw, vh);
   ctx.restore();
+
+  // Soft highlight roll-off for shiny laminated IDs & glossy thermal receipts under LED
+  if (glareReduction) {
+    const img = ctx.getImageData(0, 0, outW, outH);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      for (let c = 0; c < 3; c++) {
+        const v = d[i + c];
+        if (v > 218) {
+          d[i + c] = 218 + Math.round((v - 218) * 0.65);
+        }
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
   return canvas;
 }
 
