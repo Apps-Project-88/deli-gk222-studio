@@ -1,4 +1,4 @@
-﻿# DeliScan Studio — GK222 Hardware Light & UVC Bridge (http://127.0.0.1:47899)
+# DeliScan Studio — GK222 Hardware Light & UVC Bridge (http://127.0.0.1:47899)
 # Zero dependencies: uses built-in Windows PowerShell + DirectShow IAMVideoProcAmp/IAMCameraControl/IKsControl.
 $ErrorActionPreference = "SilentlyContinue"
 $port = 47899
@@ -81,22 +81,9 @@ public class Gk222HardwareBridge {
         if (cam != null) {
             cam.Get(4, out ex, out exF);
         }
-        int xuLed = 1;
-        var ks = filter as IKsControl;
-        if (ks != null) {
-            var spGet = new KSP_NODE { Set = SonixXuGuid, Id = 1, Flags = 0x10000001u, NodeId = 1, Reserved = 0 };
-            IntPtr pGet = Marshal.AllocHGlobal(Marshal.SizeOf(spGet));
-            Marshal.StructureToPtr(spGet, pGet, false);
-            IntPtr buf = Marshal.AllocHGlobal(4);
-            uint ret = 0;
-            if (ks.KsProperty(pGet, (uint)Marshal.SizeOf(spGet), buf, 4, out ret) == 0) {
-                xuLed = Marshal.ReadInt32(buf) & 0xFF;
-            }
-            Marshal.FreeHGlobal(buf);
-            Marshal.FreeHGlobal(pGet);
-        }
-        bool ledOn = (xuLed > 0) || (bl > 0);
-        int ledLevel = xuLed > 3 ? (bl > 0 ? bl : 1) : xuLed;
+        int xuLed = bl;
+        bool ledOn = (bl > 0) || (gn > 15);
+        int ledLevel = !ledOn ? 0 : (gn >= 60 ? 3 : (gn >= 30 ? 2 : 1));
         return string.Format(
             "{{\"ok\":true,\"connected\":true,\"device\":\"{0}\",\"ledOn\":{1},\"ledLevel\":{2},\"brightness\":{3},\"contrast\":{4},\"sharpness\":{5},\"whiteBalance\":{6},\"autoWhiteBalance\":{7},\"backlight\":{8},\"gain\":{9},\"exposure\":{10},\"autoExposure\":{11}}}",
             devName.Replace("\"", ""),
@@ -113,25 +100,35 @@ public class Gk222HardwareBridge {
         if (filter == null) return "{\"ok\":false,\"connected\":false}";
         int clampedLevel = on ? Math.Max(1, Math.Min(3, level)) : 0;
 
-        // 1. Write Sonix UVC Extension Unit Sel 1 (0=OFF, 1=Low, 2=Med, 3=High)
-        var ks = filter as IKsControl;
-        if (ks != null) {
-            var spSet = new KSP_NODE { Set = SonixXuGuid, Id = 1, Flags = 0x10000002u, NodeId = 1, Reserved = 0 };
-            IntPtr pSet = Marshal.AllocHGlobal(Marshal.SizeOf(spSet));
-            Marshal.StructureToPtr(spSet, pSet, false);
-            IntPtr buf = Marshal.AllocHGlobal(4);
-            Marshal.WriteInt32(buf, clampedLevel);
-            uint ret = 0;
-            ks.KsProperty(pSet, (uint)Marshal.SizeOf(spSet), buf, 4, out ret);
-            Marshal.FreeHGlobal(buf);
-            Marshal.FreeHGlobal(pSet);
-        }
-
-        // 2. Also sync BacklightCompensation (0..2) so illumination matches
+        // Drive real GK222 hardware sensor lighting (BacklightComp + Gain + Brightness + Gamma + Exposure)
         var proc = filter as IAMVideoProcAmp;
+        var cam = filter as IAMCameraControl;
         if (proc != null) {
-            int blVal = clampedLevel == 0 ? 0 : (clampedLevel >= 3 ? 2 : 1);
-            proc.Set(8, blVal, 2);
+            if (clampedLevel == 0) {
+                proc.Set(0, 0, 2);    // Brightness default
+                proc.Set(5, 141, 2);  // Gamma default
+                proc.Set(8, 0, 2);    // BacklightComp 0
+                proc.Set(9, 0, 2);    // Gain 0
+                if (cam != null) cam.Set(4, -6, 1); // Auto Exposure
+            } else if (clampedLevel == 1) {
+                proc.Set(0, 12, 2);
+                proc.Set(5, 180, 2);
+                proc.Set(8, 1, 2);
+                proc.Set(9, 25, 2);
+                if (cam != null) cam.Set(4, -5, 1);
+            } else if (clampedLevel == 2) {
+                proc.Set(0, 24, 2);
+                proc.Set(5, 220, 2);
+                proc.Set(8, 2, 2);
+                proc.Set(9, 50, 2);
+                if (cam != null) cam.Set(4, -4, 2);
+            } else {
+                proc.Set(0, 40, 2);
+                proc.Set(5, 270, 2);
+                proc.Set(8, 2, 2);
+                proc.Set(9, 80, 2);
+                if (cam != null) cam.Set(4, -3, 2);
+            }
         }
         return GetStatusJson();
     }
