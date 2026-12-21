@@ -13,6 +13,7 @@ import {
   FolderInput,
   SlidersHorizontal,
   PenTool,
+  AlignVerticalJustifyCenter,
 } from 'lucide-react';
 import type { Category, ContextMenuState, FilterMode, ScanMode } from '../types';
 import { getStrings, type Lang } from '../lib/i18n';
@@ -35,6 +36,7 @@ interface ContextMenuProps {
   onChangeScanMode: (mode: ScanMode) => void;
   // Page-specific actions
   onEditPage: (pageId: string) => void;
+  onDeskewPage: (pageId: string) => void;
   onMovePageToCategory: (pageId: string, catId: string) => void;
   onCropPage: (pageId: string) => void;
   onChangePageFilter: (pageId: string, filter: FilterMode) => void;
@@ -60,6 +62,7 @@ export function ContextMenu({
   onRotateCamera,
   onChangeScanMode,
   onEditPage,
+  onDeskewPage,
   onMovePageToCategory,
   onCropPage,
   onChangePageFilter,
@@ -306,6 +309,17 @@ export function ContextMenu({
           >
             <PenTool className="w-3.5 h-3.5 text-[#D93829]" />
             <span>{t.editPageMenu}</span>
+          </button>
+
+          <button
+            onClick={() => {
+              onDeskewPage(menu.pageId);
+              onClose();
+            }}
+            className="w-full px-3 py-1.5 flex items-center gap-2 text-[#14171A] hover:bg-[#F5F6F7] cursor-pointer"
+          >
+            <AlignVerticalJustifyCenter className="w-3.5 h-3.5 text-[#1E6B45]" />
+            <span>{t.autoDeskewPageMenu}</span>
           </button>
 
           <button

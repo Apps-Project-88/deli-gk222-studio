@@ -22,6 +22,7 @@ import {
   Flashlight,
   RotateCcw,
   Download,
+  AlignVerticalJustifyCenter,
 } from 'lucide-react';
 import type {
   CameraInfo,
@@ -61,6 +62,7 @@ interface ScannerStageProps {
   lightCaps: HardwareLightCapabilities;
   hwBridge: HardwareBridgeStatus;
   autoCrop: boolean;
+  autoDeskew: boolean;
   soundEnabled: boolean;
   scanSoundId: string;
   saveSoundId: string;
@@ -94,6 +96,7 @@ interface ScannerStageProps {
   onSelectLightingPreset: (preset: Exclude<LightingPresetId, 'custom'>) => void;
   onResetLighting: () => void;
   onToggleAutoCrop: () => void;
+  onToggleAutoDeskew: () => void;
   onToggleSound: () => void;
   onChangeScanSound: (id: string) => void;
   onChangeSaveSound: (id: string) => void;
@@ -126,6 +129,7 @@ export function ScannerStage({
   lightCaps,
   hwBridge,
   autoCrop,
+  autoDeskew,
   soundEnabled,
   scanSoundId,
   saveSoundId,
@@ -159,6 +163,7 @@ export function ScannerStage({
   onSelectLightingPreset,
   onResetLighting,
   onToggleAutoCrop,
+  onToggleAutoDeskew,
   onToggleSound,
   onChangeScanSound,
   onChangeSaveSound,
@@ -483,6 +488,20 @@ export function ScannerStage({
             >
               <ScanLine className="w-3.5 h-3.5" />
               <span>{autoCrop ? t.autoCropOn : t.autoCropOff}</span>
+            </button>
+          </Tip>
+
+          <Tip text={t.autoDeskewTip}>
+            <button
+              onClick={onToggleAutoDeskew}
+              className={`h-8 px-2.5 rounded-lg border backdrop-blur-md flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer ${
+                autoDeskew
+                  ? 'bg-[#1E6B45]/85 border-[#48BB78]/50 text-white'
+                  : 'bg-black/65 border-white/15 text-white/75'
+              }`}
+            >
+              <AlignVerticalJustifyCenter className="w-3.5 h-3.5" />
+              <span>{autoDeskew ? t.autoDeskewOn : t.autoDeskewOff}</span>
             </button>
           </Tip>
 

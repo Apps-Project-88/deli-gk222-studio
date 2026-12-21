@@ -24,6 +24,7 @@ import {
   type DemoDocKind,
 } from './lib/camera';
 import {
+  autoDeskewCanvas,
   composeIdCardPage,
   compressToJpeg,
   dataUrlToCanvas,
@@ -87,6 +88,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   ocrEnabled: false,
   ocrLanguages: ['eng'],
   autoCrop: true,
+  autoDeskew: true,
   soundEnabled: true,
   scanSoundId: 'shutter-crisp',
   saveSoundId: 'chime-warm',
@@ -445,8 +447,9 @@ export default function App() {
 
       const warped = !isFullQuad(quad) ? perspectiveWarp(rawCanvas, quad, 2400) : rawCanvas;
       const enhanced = enhanceDocument(warped, activeFilter);
-      const { dataUrl, width, height, sizeKb } = compressToJpeg(enhanced, compression);
-      const barcodes = await detectBarcodesAndQr(enhanced);
+      const finalCanvas = settings.autoDeskew ? autoDeskewCanvas(enhanced).canvas : enhanced;
+      const { dataUrl, width, height, sizeKb } = compressToJpeg(finalCanvas, compression);
+      const barcodes = await detectBarcodesAndQr(finalCanvas);
 
       const page: ScannedPage = {
         id: `pg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -465,7 +468,7 @@ export default function App() {
       };
       return page;
     },
-    [compression, filter, settings.autoCrop]
+    [compression, filter, settings.autoCrop, settings.autoDeskew]
   );
 
   // Trigger AI Smart Naming on Page 1
@@ -866,6 +869,33 @@ export default function App() {
     [pages, showToast]
   );
 
+  // One-click Auto-Straighten (Auto-Tegak) on any already-scanned page
+  const handleDeskewPage = useCallback(
+    async (pageId: string) => {
+      const target = pages.find((p) => p.id === pageId);
+      if (!target) return;
+      const canvas = await dataUrlToCanvas(target.processedDataUrl);
+      const { canvas: fixed, angleDeg } = autoDeskewCanvas(canvas);
+      if (angleDeg === 0) {
+        showToast(lang === 'bm' ? 'Page dah tegak & kemas!' : 'Page is already straight!', 'info');
+        return;
+      }
+      const { dataUrl, width, height, sizeKb } = compressToJpeg(fixed, target.compression);
+      setPages((prev) =>
+        prev.map((p) =>
+          p.id === pageId ? { ...p, processedDataUrl: dataUrl, width, height, sizeKb } : p
+        )
+      );
+      showToast(
+        lang === 'bm'
+          ? `Auto-Tegak selesai (betulkan ${Math.abs(angleDeg)}°)`
+          : `Auto-straightened by ${Math.abs(angleDeg)}°`,
+        'ok'
+      );
+    },
+    [lang, pages, showToast]
+  );
+
   const handleOcrSinglePage = useCallback(
     async (pageId: string) => {
       const target = pages.find((p) => p.id === pageId);
@@ -997,6 +1027,7 @@ export default function App() {
           lightCaps={lightCaps}
           hwBridge={hwBridge}
           autoCrop={settings.autoCrop}
+          autoDeskew={settings.autoDeskew}
           soundEnabled={settings.soundEnabled}
           scanSoundId={settings.scanSoundId}
           saveSoundId={settings.saveSoundId}
@@ -1082,6 +1113,7 @@ export default function App() {
             showToast('Lighting reset to Auto.', 'info');
           }}
           onToggleAutoCrop={() => setSettings((s) => ({ ...s, autoCrop: !s.autoCrop }))}
+          onToggleAutoDeskew={() => setSettings((s) => ({ ...s, autoDeskew: !s.autoDeskew }))}
           onToggleSound={() => setSettings((s) => ({ ...s, soundEnabled: !s.soundEnabled }))}
           onChangeScanSound={(id) => setSettings((s) => ({ ...s, scanSoundId: id }))}
           onChangeSaveSound={(id) => setSettings((s) => ({ ...s, saveSoundId: id }))}
@@ -1200,6 +1232,7 @@ export default function App() {
           setIdFrontCanvas(null);
         }}
         onEditPage={(id) => setEditPageId(id)}
+        onDeskewPage={handleDeskewPage}
         onMovePageToCategory={handleMovePageToCategory}
         onCropPage={(id) => setCropPageId(id)}
         onChangePageFilter={(id, f) => reprocessPage(id, { filter: f })}

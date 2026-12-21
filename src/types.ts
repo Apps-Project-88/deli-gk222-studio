@@ -105,6 +105,7 @@ export interface AppSettings {
   ocrEnabled: boolean;
   ocrLanguages: string[]; // e.g. ['eng', 'msa', 'chi_sim']
   autoCrop: boolean;
+  autoDeskew: boolean;
   soundEnabled: boolean;
   scanSoundId: string;
   saveSoundId: string;

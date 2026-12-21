@@ -16,9 +16,10 @@ import {
   RotateCcw,
   Crop,
   Check,
+  AlignVerticalJustifyCenter,
 } from 'lucide-react';
 import type { ScannedPage } from '../types';
-import { compressToJpeg, rotateCanvas } from '../lib/vision';
+import { autoDeskewCanvas, compressToJpeg, rotateCanvas } from '../lib/vision';
 import { getStrings, type Lang } from '../lib/i18n';
 import { Tip } from './Tip';
 
@@ -174,6 +175,18 @@ export function PageEditorModal({
     c.height = rotated.height;
     c.getContext('2d')!.drawImage(rotated, 0, 0);
     pushSnapshot();
+  };
+
+  const handleAutoDeskew = () => {
+    const c = canvasRef.current;
+    if (!c) return;
+    const { canvas: fixed, angleDeg } = autoDeskewCanvas(c);
+    if (angleDeg !== 0) {
+      c.width = fixed.width;
+      c.height = fixed.height;
+      c.getContext('2d')!.drawImage(fixed, 0, 0);
+      pushSnapshot();
+    }
   };
 
   // Keyboard shortcuts inside editor (Ctrl+Z, Ctrl+Y, Escape)
@@ -494,6 +507,16 @@ export function PageEditorModal({
               </button>
             </Tip>
           </div>
+
+          <Tip text={t.autoDeskewTip} placement="bottom">
+            <button
+              onClick={handleAutoDeskew}
+              className="h-8 px-2.5 rounded-lg border border-[#B7E1CA] bg-[#F0F9F4] hover:bg-[#E4F4EB] text-[12px] font-medium text-[#1E6B45] flex items-center gap-1 cursor-pointer"
+            >
+              <AlignVerticalJustifyCenter className="w-3.5 h-3.5" />
+              <span>{t.autoDeskewBtn}</span>
+            </button>
+          </Tip>
 
           <button
             onClick={handleRotate90}

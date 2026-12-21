@@ -93,6 +93,11 @@ export interface Strings {
   openLightControls: string;
   autoCropOn: string;
   autoCropOff: string;
+  autoDeskewOn: string;
+  autoDeskewOff: string;
+  autoDeskewBtn: string;
+  autoDeskewPageMenu: string;
+  autoDeskewTip: string;
   cameraPermTitle: string;
   connectGk222Title: string;
   connectGk222Desc: string;
@@ -344,6 +349,11 @@ const EN: Strings = {
   openLightControls: 'Open Light Controls →',
   autoCropOn: 'Auto-Crop ON',
   autoCropOff: 'Auto-Crop OFF',
+  autoDeskewOn: 'Auto-Straighten ON',
+  autoDeskewOff: 'Auto-Straighten OFF',
+  autoDeskewBtn: 'Auto-Straighten',
+  autoDeskewPageMenu: 'Auto-Straighten Page',
+  autoDeskewTip: 'Automatically detects tilted text/paper (±20°) when scanning fast and straightens pages upright.',
   cameraPermTitle: 'Camera Permission Needed',
   connectGk222Title: 'Connect Your Deli GK222 Scanner',
   connectGk222Desc:
@@ -644,6 +654,11 @@ const BM: Strings = {
   openLightControls: 'Buka Light Controls →',
   autoCropOn: 'Auto-Crop ON',
   autoCropOff: 'Auto-Crop OFF',
+  autoDeskewOn: 'Auto-Tegak ON',
+  autoDeskewOff: 'Auto-Tegak OFF',
+  autoDeskewBtn: 'Auto-Tegak',
+  autoDeskewPageMenu: 'Auto-Tegak Page',
+  autoDeskewTip: 'Auto-detect kertas senget (±20°) bila scan laju-laju dan terus tegakkan page supaya kemas.',
   cameraPermTitle: 'Perlu Permission Camera',
   connectGk222Title: 'Plug In Deli GK222 Scanner Anda',
   connectGk222Desc:

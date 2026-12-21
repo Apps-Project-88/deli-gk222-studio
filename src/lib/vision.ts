@@ -1115,4 +1115,145 @@ export function cloneQuad(q: QuadPoints): QuadPoints {
   ];
 }
 
+/**
+ * Fast two-stage horizontal projection-profile skew detector (±20° coarse 1° -> fine 0.25°).
+ * Finds the exact tilt angle of text lines & document borders so fast tilted scans
+ * auto-straighten cleanly upright.
+ */
+export function detectSkewAngle(source: HTMLCanvasElement): { angleDeg: number; confidence: number } {
+  const sw = source.width;
+  const sh = source.height;
+  if (sw < 60 || sh < 60) return { angleDeg: 0, confidence: 0 };
+
+  const scale = Math.min(1, 320 / Math.max(sw, sh));
+  const w = Math.max(64, Math.round(sw * scale));
+  const h = Math.max(64, Math.round(sh * scale));
+
+  const work = document.createElement('canvas');
+  work.width = w;
+  work.height = h;
+  const ctx = work.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(source, 0, 0, w, h);
+  const d = ctx.getImageData(0, 0, w, h).data;
+
+  // Compute mean luminance & collect dark ink / strong horizontal edge points
+  const gray = new Uint8Array(w * h);
+  let sum = 0;
+  for (let i = 0; i < w * h; i++) {
+    const l = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8;
+    gray[i] = l;
+    sum += l;
+  }
+  const mean = sum / (w * h);
+  const inkThresh = Math.max(45, Math.min(205, mean - 26));
+
+  const ptsX: number[] = [];
+  const ptsY: number[] = [];
+  const cx = w / 2;
+  const cy = h / 2;
+  const marginX = Math.floor(w * 0.05);
+  const marginY = Math.floor(h * 0.05);
+
+  for (let y = marginY; y < h - marginY; y += 2) {
+    for (let x = marginX; x < w - marginX; x += 2) {
+      const idx = y * w + x;
+      const l = gray[idx];
+      const vGrad = Math.abs(gray[(y + 1) * w + x] - gray[(y - 1) * w + x]);
+      if (l < inkThresh || vGrad > 36) {
+        ptsX.push(x - cx);
+        ptsY.push(y - cy);
+      }
+    }
+  }
+
+  if (ptsX.length < 40) return { angleDeg: 0, confidence: 0 };
+
+  const maxBins = Math.ceil(Math.hypot(w, h)) + 4;
+  const halfBins = Math.floor(maxBins / 2);
+  const bins = new Int32Array(maxBins);
+
+  const scoreAngle = (deg: number): number => {
+    bins.fill(0);
+    const rad = (deg * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    for (let i = 0; i < ptsX.length; i++) {
+      const ry = Math.round(ptsY[i] * cos - ptsX[i] * sin) + halfBins;
+      if (ry >= 0 && ry < maxBins) bins[ry]++;
+    }
+    let energy = 0;
+    for (let i = 0; i < maxBins; i++) {
+      const c = bins[i];
+      if (c > 0) energy += c * c;
+    }
+    return energy;
+  };
+
+  const zeroEnergy = scoreAngle(0);
+  let bestAngle = 0;
+  let bestEnergy = zeroEnergy;
+
+  // Stage 1: Coarse sweep -20°..+20° (step 1°)
+  for (let deg = -20; deg <= 20; deg += 1) {
+    const e = scoreAngle(deg);
+    if (e > bestEnergy) {
+      bestEnergy = e;
+      bestAngle = deg;
+    }
+  }
+
+  // Stage 2: Fine sweep ±1.25° (step 0.25°)
+  const fineStart = Math.max(-20, bestAngle - 1.25);
+  const fineEnd = Math.min(20, bestAngle + 1.25);
+  for (let deg = fineStart; deg <= fineEnd; deg += 0.25) {
+    const e = scoreAngle(deg);
+    if (e > bestEnergy) {
+      bestEnergy = e;
+      bestAngle = deg;
+    }
+  }
+
+  const gainRatio = zeroEnergy > 0 ? bestEnergy / zeroEnergy : 1;
+  if (Math.abs(bestAngle) < 0.5 || gainRatio < 1.03) {
+    return { angleDeg: 0, confidence: 0 };
+  }
+
+  return {
+    angleDeg: Number(bestAngle.toFixed(2)),
+    confidence: Math.min(1, (gainRatio - 1) * 5),
+  };
+}
+
+/**
+ * Rotates a document canvas cleanly to remove skew while preserving white paper background.
+ */
+export function autoDeskewCanvas(
+  source: HTMLCanvasElement,
+  manualAngleDeg?: number
+): { canvas: HTMLCanvasElement; angleDeg: number } {
+  const angleDeg =
+    manualAngleDeg !== undefined ? manualAngleDeg : detectSkewAngle(source).angleDeg;
+
+  if (Math.abs(angleDeg) < 0.4) {
+    return { canvas: source, angleDeg: 0 };
+  }
+
+  const w = source.width;
+  const h = source.height;
+  const rad = (-angleDeg * Math.PI) / 180;
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const ctx = out.getContext('2d')!;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, w, h);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.translate(w / 2, h / 2);
+  ctx.rotate(rad);
+  ctx.drawImage(source, -w / 2, -h / 2);
+
+  return { canvas: out, angleDeg };
+}
+
 export type { Point2D };
