@@ -476,6 +476,15 @@ export function compressToJpeg(
   return { dataUrl, width: w, height: h, sizeKb };
 }
 
+export type BookCurveMode = 'auto' | 'strong' | 'off';
+
+export interface BookFlattenOptions {
+  curveMode: BookCurveMode;
+  cleanSpineShadow: boolean;
+  removeFingers: boolean;
+  gutterMarginPct?: number;
+}
+
 export function splitBookSpread(
   source: HTMLCanvasElement,
   gutterMarginPct = 0.015
@@ -498,6 +507,340 @@ export function splitBookSpread(
     .drawImage(source, half + margin, 0, right.width, h, 0, 0, right.width, h);
 
   return [left, right];
+}
+
+function smoothArray(arr: Float32Array, radius: number): Float32Array {
+  const n = arr.length;
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let sum = 0;
+    let cnt = 0;
+    const a = Math.max(0, i - radius);
+    const b = Math.min(n - 1, i + radius);
+    for (let j = a; j <= b; j++) {
+      sum += arr[j];
+      cnt++;
+    }
+    out[i] = cnt > 0 ? sum / cnt : arr[i];
+  }
+  return out;
+}
+
+function eraseSpineShadowOnPage(canvas: HTMLCanvasElement, spineSide: 'right' | 'left') {
+  const w = canvas.width;
+  const h = canvas.height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  const bandW = Math.max(12, Math.round(w * 0.22));
+
+  // Estimate clean paper white from the flat middle of the page
+  let refSamples: number[] = [];
+  const midX0 = Math.round(w * 0.35);
+  const midX1 = Math.round(w * 0.65);
+  for (let y = Math.round(h * 0.1); y < Math.round(h * 0.9); y += 6) {
+    for (let x = midX0; x < midX1; x += 6) {
+      const idx = (y * w + x) * 4;
+      refSamples.push((d[idx] * 77 + d[idx + 1] * 150 + d[idx + 2] * 29) >> 8);
+    }
+  }
+  refSamples.sort((a, b) => a - b);
+  const paperRef = refSamples.length ? refSamples[Math.floor(refSamples.length * 0.88)] : 235;
+  if (paperRef < 120) return;
+
+  for (let bx = 0; bx < bandW; bx++) {
+    const x = spineSide === 'right' ? w - 1 - bx : bx;
+    const colLums: number[] = [];
+    for (let y = Math.round(h * 0.08); y < Math.round(h * 0.92); y += 3) {
+      const idx = (y * w + x) * 4;
+      colLums.push((d[idx] * 77 + d[idx + 1] * 150 + d[idx + 2] * 29) >> 8);
+    }
+    colLums.sort((a, b) => a - b);
+    const colPaper = colLums.length ? colLums[Math.floor(colLums.length * 0.85)] : paperRef;
+    if (colPaper >= paperRef - 4 || colPaper < 65) continue;
+
+    // Smooth falloff from spine edge inward
+    const fade = 1 - bx / bandW;
+    const gain = 1 + (paperRef / colPaper - 1) * (0.45 + 0.55 * fade);
+    const clampedGain = Math.min(2.1, Math.max(1, gain));
+
+    for (let y = 0; y < h; y++) {
+      const idx = (y * w + x) * 4;
+      d[idx] = Math.min(255, Math.round(d[idx] * clampedGain));
+      d[idx + 1] = Math.min(255, Math.round(d[idx + 1] * clampedGain));
+      d[idx + 2] = Math.min(255, Math.round(d[idx + 2] * clampedGain));
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function cleanOuterEdgeFingers(canvas: HTMLCanvasElement, outerSide: 'left' | 'right') {
+  const w = canvas.width;
+  const h = canvas.height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  const marginW = Math.max(10, Math.round(w * 0.085));
+
+  for (let y = 0; y < h; y++) {
+    for (let bx = 0; bx < marginW; bx++) {
+      const x = outerSide === 'left' ? bx : w - 1 - bx;
+      const idx = (y * w + x) * 4;
+      const r = d[idx];
+      const g = d[idx + 1];
+      const b = d[idx + 2];
+      // Standard YCbCr/RGB skin-hue cluster check on outer page margin
+      const isSkin =
+        r > 85 &&
+        g > 35 &&
+        b > 18 &&
+        r > g &&
+        r > b &&
+        r - Math.min(g, b) > 18 &&
+        Math.abs(r - g) > 10;
+      if (isSkin) {
+        d[idx] = 248;
+        d[idx + 1] = 248;
+        d[idx + 2] = 248;
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+/**
+ * Overhead Book Curve Auto-Correction:
+ * 1. Traces real curved top & bottom paper contours across the open book on the dark GK222 mat.
+ * 2. Auto-detects the exact center spine crease X.
+ * 3. Unwarps vertical page bowing + horizontal spine foreshortening per page using bilinear sampling.
+ * 4. Optionally flattens dark center spine shadow and cleans thumb/finger edges.
+ */
+export function flattenAndSplitBookSpread(
+  source: HTMLCanvasElement,
+  opts: BookFlattenOptions
+): [HTMLCanvasElement, HTMLCanvasElement] {
+  if (opts.curveMode === 'off') {
+    const [l, r] = splitBookSpread(source, opts.gutterMarginPct ?? 0.012);
+    if (opts.cleanSpineShadow) {
+      eraseSpineShadowOnPage(l, 'right');
+      eraseSpineShadowOnPage(r, 'left');
+    }
+    if (opts.removeFingers) {
+      cleanOuterEdgeFingers(l, 'left');
+      cleanOuterEdgeFingers(r, 'right');
+    }
+    return [l, r];
+  }
+
+  const sw = source.width;
+  const sh = source.height;
+  const scale = Math.min(1, 320 / Math.max(sw, sh));
+  const w = Math.max(80, Math.round(sw * scale));
+  const h = Math.max(60, Math.round(sh * scale));
+
+  const work = document.createElement('canvas');
+  work.width = w;
+  work.height = h;
+  const wCtx = work.getContext('2d', { willReadFrequently: true })!;
+  wCtx.drawImage(source, 0, 0, w, h);
+  const wData = wCtx.getImageData(0, 0, w, h).data;
+
+  // Estimate dark mat background luminance from outer border
+  const lum = new Uint8Array(w * h);
+  let borderSum = 0;
+  let borderCnt = 0;
+  const bx = Math.max(4, Math.floor(w * 0.04));
+  const by = Math.max(4, Math.floor(h * 0.04));
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = (y * w + x) * 4;
+      const l = (wData[idx] * 77 + wData[idx + 1] * 150 + wData[idx + 2] * 29) >> 8;
+      lum[y * w + x] = l;
+      if (x < bx || x >= w - bx || y < by || y >= h - by) {
+        borderSum += l;
+        borderCnt++;
+      }
+    }
+  }
+  const bgLum = borderCnt > 0 ? borderSum / borderCnt : 38;
+  const paperThresh = Math.min(195, Math.max(bgLum + 32, 95));
+
+  // Trace topY[x] & botY[x] per column
+  const rawTop = new Float32Array(w);
+  const rawBot = new Float32Array(w);
+  const validCol = new Uint8Array(w);
+  let xLeft = w;
+  let xRight = 0;
+
+  for (let x = 2; x < w - 2; x++) {
+    let top = -1;
+    let bot = -1;
+    for (let y = 2; y < h - 2; y++) {
+      if (lum[y * w + x] >= paperThresh) {
+        top = y;
+        break;
+      }
+    }
+    for (let y = h - 3; y >= 2; y--) {
+      if (lum[y * w + x] >= paperThresh) {
+        bot = y;
+        break;
+      }
+    }
+    if (top >= 0 && bot - top > h * 0.28) {
+      rawTop[x] = top;
+      rawBot[x] = bot;
+      validCol[x] = 1;
+      if (x < xLeft) xLeft = x;
+      if (x > xRight) xRight = x;
+    }
+  }
+
+  // Fallback if book fills full frame without dark mat border
+  if (xRight - xLeft < w * 0.35) {
+    xLeft = Math.round(w * 0.02);
+    xRight = Math.round(w * 0.98);
+    for (let x = xLeft; x <= xRight; x++) {
+      rawTop[x] = h * 0.02;
+      rawBot[x] = h * 0.98;
+      validCol[x] = 1;
+    }
+  } else {
+    // Fill any tiny column gaps linearly
+    let lastTop = rawTop[xLeft];
+    let lastBot = rawBot[xLeft];
+    for (let x = xLeft; x <= xRight; x++) {
+      if (!validCol[x]) {
+        rawTop[x] = lastTop;
+        rawBot[x] = lastBot;
+      } else {
+        lastTop = rawTop[x];
+        lastBot = rawBot[x];
+      }
+    }
+  }
+
+  const topSmooth = smoothArray(rawTop, Math.max(4, Math.round((xRight - xLeft) * 0.025)));
+  const botSmooth = smoothArray(rawBot, Math.max(4, Math.round((xRight - xLeft) * 0.025)));
+
+  // Auto-locate center spine X inside the middle 38%..62% of the book span
+  const spanW = xRight - xLeft;
+  const searchStart = Math.round(xLeft + spanW * 0.38);
+  const searchEnd = Math.round(xLeft + spanW * 0.62);
+  let spineX = Math.round((xLeft + xRight) / 2);
+  let bestSpineScore = Infinity;
+
+  for (let x = searchStart; x <= searchEnd; x++) {
+    let colSum = 0;
+    const y0 = Math.max(2, Math.round(topSmooth[x] + 4));
+    const y1 = Math.min(h - 3, Math.round(botSmooth[x] - 4));
+    for (let y = y0; y <= y1; y++) colSum += lum[y * w + x];
+    const avgLum = colSum / Math.max(1, y1 - y0 + 1);
+    // Darker crease + slight preference for center
+    const centerBias = Math.abs(x - (xLeft + xRight) / 2) * 0.35;
+    const score = avgLum + centerBias;
+    if (score < bestSpineScore) {
+      bestSpineScore = score;
+      spineX = x;
+    }
+  }
+
+  const srcCtx = source.getContext('2d', { willReadFrequently: true })!;
+  const srcData = srcCtx.getImageData(0, 0, sw, sh).data;
+  const hStretchStrength = opts.curveMode === 'strong' ? 0.16 : 0.09;
+  const gutterTrim = Math.max(1, Math.round(spanW * (opts.gutterMarginPct ?? 0.008)));
+
+  const dewarpHalf = (colStart: number, colEnd: number, spineSide: 'right' | 'left'): HTMLCanvasElement => {
+    const halfSpanSmall = Math.max(20, colEnd - colStart);
+    const sxStart = (colStart / w) * sw;
+    const sxEnd = (colEnd / w) * sw;
+    const rawPageW = sxEnd - sxStart;
+
+    // Average vertical height across this page half
+    let avgH = 0;
+    for (let c = colStart; c <= colEnd; c++) {
+      avgH += ((botSmooth[c] - topSmooth[c]) / h) * sh;
+    }
+    avgH /= Math.max(1, colEnd - colStart + 1);
+
+    let outW = Math.max(120, Math.round(rawPageW * (1 + hStretchStrength * 0.35)));
+    let outH = Math.max(120, Math.round(avgH));
+    const maxEdge = 2200;
+    if (Math.max(outW, outH) > maxEdge) {
+      const s = maxEdge / Math.max(outW, outH);
+      outW = Math.round(outW * s);
+      outH = Math.round(outH * s);
+    }
+
+    const out = document.createElement('canvas');
+    out.width = outW;
+    out.height = outH;
+    const oCtx = out.getContext('2d', { willReadFrequently: true })!;
+    const oImg = oCtx.createImageData(outW, outH);
+    const dst = oImg.data;
+
+    for (let ox = 0; ox < outW; ox++) {
+      const u = ox / Math.max(1, outW - 1); // 0..1 across flat output page
+
+      // Horizontal arc-length un-foreshortening near the spine edge
+      // Spine edge is u=1 for Left page, u=0 for Right page
+      let uSrc = u;
+      if (spineSide === 'right') {
+        // Compress sampling slightly near u -> 1 so spine text stretches back to natural width
+        const dist = 1 - u;
+        uSrc = 1 - Math.pow(dist, 1 - hStretchStrength);
+      } else {
+        uSrc = Math.pow(u, 1 - hStretchStrength);
+      }
+
+      const sx = sxStart + uSrc * rawPageW;
+      const smallColF = colStart + uSrc * halfSpanSmall;
+      const c0 = Math.max(colStart, Math.min(colEnd, Math.floor(smallColF)));
+      const c1 = Math.max(colStart, Math.min(colEnd, c0 + 1));
+      const cf = smallColF - c0;
+
+      const topY = ((topSmooth[c0] * (1 - cf) + topSmooth[c1] * cf) / h) * sh;
+      const botY = ((botSmooth[c0] * (1 - cf) + botSmooth[c1] * cf) / h) * sh;
+      const pageSpanY = Math.max(20, botY - topY);
+
+      const x0 = Math.max(0, Math.min(sw - 2, sx | 0));
+      const fx = Math.max(0, Math.min(1, sx - x0));
+
+      for (let oy = 0; oy < outH; oy++) {
+        const v = oy / Math.max(1, outH - 1);
+        const sy = topY + v * pageSpanY;
+        const y0 = Math.max(0, Math.min(sh - 2, sy | 0));
+        const fy = Math.max(0, Math.min(1, sy - y0));
+
+        const i00 = (y0 * sw + x0) * 4;
+        const i10 = i00 + 4;
+        const i01 = i00 + sw * 4;
+        const i11 = i01 + 4;
+
+        const w00 = (1 - fx) * (1 - fy);
+        const w10 = fx * (1 - fy);
+        const w01 = (1 - fx) * fy;
+        const w11 = fx * fy;
+
+        const dIdx = (oy * outW + ox) * 4;
+        dst[dIdx] = srcData[i00] * w00 + srcData[i10] * w10 + srcData[i01] * w01 + srcData[i11] * w11;
+        dst[dIdx + 1] =
+          srcData[i00 + 1] * w00 + srcData[i10 + 1] * w10 + srcData[i01 + 1] * w01 + srcData[i11 + 1] * w11;
+        dst[dIdx + 2] =
+          srcData[i00 + 2] * w00 + srcData[i10 + 2] * w10 + srcData[i01 + 2] * w01 + srcData[i11 + 2] * w11;
+        dst[dIdx + 3] = 255;
+      }
+    }
+
+    oCtx.putImageData(oImg, 0, 0);
+    if (opts.cleanSpineShadow) eraseSpineShadowOnPage(out, spineSide);
+    if (opts.removeFingers) cleanOuterEdgeFingers(out, spineSide === 'right' ? 'left' : 'right');
+    return out;
+  };
+
+  const leftCanvas = dewarpHalf(xLeft, Math.max(xLeft + 20, spineX - gutterTrim), 'right');
+  const rightCanvas = dewarpHalf(Math.min(xRight - 20, spineX + gutterTrim), xRight, 'left');
+  return [leftCanvas, rightCanvas];
 }
 
 /**

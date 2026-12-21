@@ -1,0 +1,181 @@
+{
+  "voice": "en-US-AndrewMultilingualNeural",
+  "scenes": [
+    {
+      "id": "intro",
+      "file": "vo-1.mp3",
+      "sceneStart": 0.0,
+      "sceneDuration": 12.23,
+      "voStart": 0.35,
+      "voDuration": 11.184,
+      "captions": [
+        {
+          "text": "Meet DeliScan Studio a clean English and",
+          "start": 0.446,
+          "end": 3.607
+        },
+        {
+          "text": "Malay scanner app built for your Deli",
+          "start": 3.487,
+          "end": 5.326
+        },
+        {
+          "text": "GK222 Works directly on Windows and Mac",
+          "start": 5.218,
+          "end": 9.472
+        },
+        {
+          "text": "with zero Chinese drivers",
+          "start": 9.581,
+          "end": 11.311
+        }
+      ]
+    },
+    {
+      "id": "rightclick",
+      "file": "vo-2.mp3",
+      "sceneStart": 12.23,
+      "sceneDuration": 15.95,
+      "voStart": 12.58,
+      "voDuration": 14.904,
+      "captions": [
+        {
+          "text": "Scanning is effortless and one-handed Keep",
+          "start": 12.676,
+          "end": 15.5
+        },
+        {
+          "text": "flipping pages to continuously scan into the",
+          "start": 15.38,
+          "end": 18.301
+        },
+        {
+          "text": "same PDF Whenever the document changes just",
+          "start": 18.181,
+          "end": 21.57
+        },
+        {
+          "text": "right-click the camera to switch or add",
+          "start": 21.45,
+          "end": 23.601
+        },
+        {
+          "text": "a new category folder your current batch",
+          "start": 23.481,
+          "end": 26.101
+        },
+        {
+          "text": "saves automatically",
+          "start": 25.993,
+          "end": 27.255
+        }
+      ]
+    },
+    {
+      "id": "compact",
+      "file": "vo-3.mp3",
+      "sceneStart": 28.18,
+      "sceneDuration": 14.75,
+      "voStart": 28.53,
+      "voDuration": 13.704,
+      "captions": [
+        {
+          "text": "Small petty cash receipts stay super light",
+          "start": 28.626,
+          "end": 31.535
+        },
+        {
+          "text": "around forty-six kilobytes per page",
+          "start": 31.847,
+          "end": 34.215
+        },
+        {
+          "text": "auto-cropped and whitened for crisp printing",
+          "start": 34.371,
+          "end": 36.691
+        },
+        {
+          "text": "You can also tune live light exposure",
+          "start": 36.968,
+          "end": 39.323
+        },
+        {
+          "text": "and anti-glare right inside the app.",
+          "start": 39.359,
+          "end": 42.003
+        }
+      ]
+    },
+    {
+      "id": "ocrai",
+      "file": "vo-4.mp3",
+      "sceneStart": 42.93,
+      "sceneDuration": 14.47,
+      "voStart": 43.28,
+      "voDuration": 13.416,
+      "captions": [
+        {
+          "text": "Enable offline OCR for searchable PDFs in",
+          "start": 43.364,
+          "end": 46.669
+        },
+        {
+          "text": "English Malay and Chinese or add your",
+          "start": 46.657,
+          "end": 50.131
+        },
+        {
+          "text": "own Gemini API key for one-click AI",
+          "start": 50.011,
+          "end": 53.532
+        },
+        {
+          "text": "smart naming straight into your local",
+          "start": 53.641,
+          "end": 55.491
+        },
+        {
+          "text": "category folders",
+          "start": 55.383,
+          "end": 56.489
+        }
+      ]
+    },
+    {
+      "id": "install",
+      "file": "vo-5.mp3",
+      "sceneStart": 57.4,
+      "sceneDuration": 15.79,
+      "voStart": 57.75,
+      "voDuration": 14.736,
+      "captions": [
+        {
+          "text": "Visit docscanner.labbwork.com on Windows or",
+          "start": 57.846,
+          "end": 61.428
+        },
+        {
+          "text": "Mac install as an offline desktop app",
+          "start": 61.32,
+          "end": 64.012
+        },
+        {
+          "text": "in one click or download the portable",
+          "start": 63.904,
+          "end": 66.596
+        },
+        {
+          "text": "ZIP Plug in your GK222 right-click to",
+          "start": 66.488,
+          "end": 70.454
+        },
+        {
+          "text": "sort and scan in seconds",
+          "start": 70.334,
+          "end": 72.257
+        }
+      ]
+    }
+  ],
+  "totalDuration": 73.19
+}

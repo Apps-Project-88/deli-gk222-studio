@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { X, Plus, Trash2, Sparkles, KeyRound, Sliders } from 'lucide-react';
 import type { AppSettings, Category } from '../types';
+import { getStrings, type Lang } from '../lib/i18n';
 
 interface SettingsModalProps {
+  lang: Lang;
   open: boolean;
   settings: AppSettings;
   categories: Category[];
@@ -16,6 +18,7 @@ interface SettingsModalProps {
 const PALETTE = ['#D93829', '#2563EB', '#2F855A', '#D97706', '#7C3AED', '#0891B2', '#4B5563', '#DB2777'];
 
 export function SettingsModal({
+  lang,
   open,
   settings,
   categories,
@@ -29,6 +32,7 @@ export function SettingsModal({
   const [newColor, setNewColor] = useState(PALETTE[0]);
 
   if (!open) return null;
+  const t = getStrings(lang);
 
   const toggleLang = (lang: string) => {
     const exists = settings.ocrLanguages.includes(lang);
@@ -44,7 +48,7 @@ export function SettingsModal({
         <div className="px-6 py-4 border-b border-[#E4E6E8] flex items-center justify-between bg-[#F7F7F5]">
           <div className="flex items-center gap-2">
             <Sliders className="w-4 h-4 text-[#D93829]" />
-            <h2 className="font-semibold text-[15px] text-[#14171A]">Scanner, Categories &amp; AI Settings</h2>
+            <h2 className="font-semibold text-[15px] text-[#14171A]">{t.settingsHeading}</h2>
           </div>
           <button
             onClick={onClose}
@@ -57,10 +61,8 @@ export function SettingsModal({
         <div className="flex-1 overflow-y-auto p-6 space-y-6 text-[12.5px]">
           {/* Categories Manager */}
           <section className="space-y-2.5">
-            <h3 className="font-semibold text-[#14171A]">Document Categories (Subfolders)</h3>
-            <p className="text-[11.5px] text-[#6B7280]">
-              Each category saves into its own subfolder automatically. You can also add categories inline via Right-Click.
-            </p>
+            <h3 className="font-semibold text-[#14171A]">{t.categoriesHeading}</h3>
+            <p className="text-[11.5px] text-[#6B7280]">{t.categoriesDesc}</p>
             <div className="space-y-1.5">
               {categories.map((cat) => (
                 <div
@@ -111,7 +113,7 @@ export function SettingsModal({
                     setNewCat('');
                   }
                 }}
-                placeholder="Add new category..."
+                placeholder={t.addNewCatInput}
                 className="flex-1 px-2.5 py-1.5 rounded-lg border border-[#D8DCE0] focus:outline-none focus:border-[#D93829]"
               />
               <button
@@ -123,14 +125,14 @@ export function SettingsModal({
                 className="px-3 py-1.5 rounded-lg bg-[#14171A] text-white font-medium hover:bg-[#2A2F35] flex items-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Add
+                {t.addBtn}
               </button>
             </div>
           </section>
 
           {/* OCR & Barcode */}
           <section className="space-y-2.5 pt-4 border-t border-[#EFEFEF]">
-            <h3 className="font-semibold text-[#14171A]">Offline OCR &amp; Barcode / QR</h3>
+            <h3 className="font-semibold text-[#14171A]">{t.ocrBarcodeHeading}</h3>
             <div className="flex flex-wrap gap-2">
               {[
                 ['eng', 'English'],
@@ -160,9 +162,7 @@ export function SettingsModal({
                 onChange={(e) => onUpdateSettings({ barcodeAutoName: e.target.checked })}
                 className="accent-[#D93829]"
               />
-              <span className="text-[#374151]">
-                Automatically append detected Barcode / QR code into filename
-              </span>
+              <span className="text-[#374151]">{t.barcodeAutoNameLabel}</span>
             </label>
           </section>
 
@@ -170,11 +170,9 @@ export function SettingsModal({
           <section className="space-y-2.5 pt-4 border-t border-[#EFEFEF]">
             <div className="flex items-center gap-1.5">
               <Sparkles className="w-4 h-4 text-[#D93829]" />
-              <h3 className="font-semibold text-[#14171A]">Optional Gemini AI Smart Naming</h3>
+              <h3 className="font-semibold text-[#14171A]">{t.geminiHeading}</h3>
             </div>
-            <p className="text-[11.5px] text-[#6B7280]">
-              Paste your own free Google AI Studio Gemini API key. It stays 100% private in your browser&apos;s localStorage and lets you auto-name receipts &amp; suggest categories with 1 click.
-            </p>
+            <p className="text-[11.5px] text-[#6B7280]">{t.geminiDesc}</p>
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
                 <KeyRound className="w-3.5 h-3.5 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -194,19 +192,17 @@ export function SettingsModal({
                 onChange={(e) => onUpdateSettings({ autoAiNaming: e.target.checked })}
                 className="accent-[#D93829]"
               />
-              <span className="text-[#374151]">
-                Auto-suggest filename &amp; category on first page of each new batch
-              </span>
+              <span className="text-[#374151]">{t.autoAiNamingLabel}</span>
             </label>
           </section>
 
           {/* Auto-Scan Sensitivity & Camera Resolution */}
           <section className="space-y-3 pt-4 border-t border-[#EFEFEF]">
-            <h3 className="font-semibold text-[#14171A]">Auto-Detect Motion &amp; Camera Sensor</h3>
+            <h3 className="font-semibold text-[#14171A]">{t.motionSensorHeading}</h3>
             <div className="grid sm:grid-cols-2 gap-4">
               <div>
                 <div className="flex justify-between text-[11.5px] mb-1">
-                  <span className="text-[#4B5563]">Page-Turn Sensitivity</span>
+                  <span className="text-[#4B5563]">{t.pageTurnSensitivity}</span>
                   <span className="font-mono-num font-semibold">{settings.motionSensitivity} / 10</span>
                 </div>
                 <input
@@ -220,7 +216,7 @@ export function SettingsModal({
               </div>
               <div>
                 <div className="flex justify-between text-[11.5px] mb-1">
-                  <span className="text-[#4B5563]">Settle Delay Before Snap</span>
+                  <span className="text-[#4B5563]">{t.settleDelay}</span>
                   <span className="font-mono-num font-semibold">
                     {(settings.settleDelayMs / 1000).toFixed(1)}s
                   </span>
@@ -240,7 +236,7 @@ export function SettingsModal({
             <div className="grid sm:grid-cols-2 gap-4 pt-1">
               <div>
                 <label className="block text-[11.5px] text-[#4B5563] mb-1">
-                  GK222 Live Camera Capture Stream
+                  {t.cameraStreamLabel}
                 </label>
                 <select
                   value={settings.cameraResolution}
@@ -258,7 +254,7 @@ export function SettingsModal({
               </div>
               <div>
                 <label className="block text-[11.5px] text-[#4B5563] mb-1">
-                  Default Filename Pattern
+                  {t.filenamePatternLabel}
                 </label>
                 <select
                   value={settings.filenamePattern}
@@ -282,7 +278,7 @@ export function SettingsModal({
             onClick={onClose}
             className="px-4 py-1.5 rounded-lg bg-[#14171A] text-white text-[12.5px] font-semibold hover:bg-[#2A2F35] cursor-pointer"
           >
-            Done
+            {t.done}
           </button>
         </div>
       </div>

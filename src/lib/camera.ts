@@ -436,26 +436,38 @@ export class DemoCameraSimulator {
       drawMiniReceipt(520, 590, -0.04, 'KOPI STUDIO', 'RM 32.50');
       drawMiniReceipt(1080, 610, 0.03, 'PARKING TICKET', 'RM 12.00');
     } else if (this.docKind === 'book') {
+      // Realistic curved open book with bowed top/bottom edges & center spine shadow
       ctx.save();
       ctx.translate(800, 600);
       ctx.fillStyle = '#f4f1e8';
-      ctx.fillRect(-560, -400, 1120, 800);
-      // Center book spine shadow
-      const spine = ctx.createLinearGradient(-45, 0, 45, 0);
+      ctx.beginPath();
+      ctx.moveTo(-560, -395);
+      ctx.quadraticCurveTo(-240, -430, 0, -345); // Left page top curve dipping into spine
+      ctx.quadraticCurveTo(240, -430, 560, -395); // Right page top curve
+      ctx.lineTo(560, 395);
+      ctx.quadraticCurveTo(240, 430, 0, 345); // Right page bottom curve dipping at spine
+      ctx.quadraticCurveTo(-240, 430, -560, 395); // Left page bottom curve
+      ctx.closePath();
+      ctx.fill();
+
+      // Realistic dark binding spine crease shadow
+      const spine = ctx.createLinearGradient(-75, 0, 75, 0);
       spine.addColorStop(0, 'rgba(0,0,0,0)');
-      spine.addColorStop(0.5, 'rgba(0,0,0,0.22)');
+      spine.addColorStop(0.45, 'rgba(0,0,0,0.28)');
+      spine.addColorStop(0.5, 'rgba(0,0,0,0.44)');
+      spine.addColorStop(0.55, 'rgba(0,0,0,0.28)');
       spine.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = spine;
-      ctx.fillRect(-45, -400, 90, 800);
+      ctx.fillRect(-75, -390, 150, 780);
 
       ctx.fillStyle = '#1a1d20';
       ctx.font = '700 26px Georgia, serif';
-      ctx.fillText(`Chapter ${this.pageNum} — Left Page`, -490, -310);
-      ctx.fillText(`Chapter ${this.pageNum} — Right Page`, 70, -310);
+      ctx.fillText(`Chapter ${this.pageNum} — Left Page`, -490, -295);
+      ctx.fillText(`Chapter ${this.pageNum} — Right Page`, 70, -295);
       ctx.font = '400 18px Georgia, serif';
-      for (let i = 0; i < 14; i++) {
-        ctx.fillText('Overhead scanning captures two pages at once cleanly.', -490, -240 + i * 38);
-        ctx.fillText('Book Split automatically separates left and right pages.', 70, -240 + i * 38);
+      for (let i = 0; i < 13; i++) {
+        ctx.fillText('Curved book pages bow downward near the center binding.', -490, -225 + i * 38);
+        ctx.fillText('Auto Curve Fix flattens the bow and removes spine shadow.', 70, -225 + i * 38);
       }
       ctx.restore();
     } else if (this.docKind === 'id-card') {

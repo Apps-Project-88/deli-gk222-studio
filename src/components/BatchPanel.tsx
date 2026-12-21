@@ -11,8 +11,10 @@ import {
   Loader2,
 } from 'lucide-react';
 import type { Category, ScannedPage } from '../types';
+import { getStrings, type Lang } from '../lib/i18n';
 
 interface BatchPanelProps {
+  lang: Lang;
   activeCategory: Category;
   categories: Category[];
   pages: ScannedPage[];
@@ -38,6 +40,7 @@ interface BatchPanelProps {
 }
 
 export function BatchPanel({
+  lang,
   activeCategory,
   categories,
   pages,
@@ -61,6 +64,7 @@ export function BatchPanel({
   onSaveBatch,
   onClearBatch,
 }: BatchPanelProps) {
+  const t = getStrings(lang);
   const totalKb = pages.reduce((acc, p) => acc + p.sizeKb, 0);
   const allBarcodes = Array.from(new Set(pages.flatMap((p) => p.barcodes || [])));
 
@@ -73,10 +77,10 @@ export function BatchPanel({
       <div className="p-3.5 border-b border-[#E4E6E8] space-y-2.5 bg-[#FAFBF9]">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6B7280]">
-            Active Category Folder
+            {t.activeCategoryFolder}
           </span>
           <span className="text-[10.5px] text-[#6B7280]">
-            {pages.length} {pages.length === 1 ? 'page' : 'pages'} queued
+            {t.pageQueued(pages.length)}
           </span>
         </div>
 
@@ -107,7 +111,7 @@ export function BatchPanel({
         {/* Editable PDF Filename + AI Smart Name Button */}
         <div className="space-y-1">
           <div className="flex items-center justify-between">
-            <label className="text-[10.5px] font-medium text-[#6B7280]">PDF Filename</label>
+            <label className="text-[10.5px] font-medium text-[#6B7280]">{t.pdfFilename}</label>
             <button
               onClick={onTriggerAiName}
               disabled={pages.length === 0 || aiBusy}
@@ -123,7 +127,7 @@ export function BatchPanel({
               ) : (
                 <Sparkles className="w-3 h-3" />
               )}
-              <span>{aiBusy ? 'Analyzing...' : 'AI Smart Name'}</span>
+              <span>{aiBusy ? t.aiAnalyzing : t.aiSmartName}</span>
             </button>
           </div>
           <div className="flex items-center rounded-lg border border-[#D8DCE0] bg-white overflow-hidden focus-within:border-[#D93829]">
@@ -172,7 +176,7 @@ export function BatchPanel({
               className="accent-[#D93829]"
             />
             <FileSearch className="w-3.5 h-3.5 text-[#4B5563]" />
-            <span>Searchable PDF (Offline OCR)</span>
+            <span>{t.searchablePdfOcr}</span>
           </label>
           {ocrRunning && (
             <span className="text-[10.5px] font-mono-num text-[#D93829] font-semibold">
@@ -190,10 +194,10 @@ export function BatchPanel({
               <FileCheck2 className="w-5 h-5 text-[#9CA3AF]" />
             </div>
             <div className="font-medium text-[13px] text-[#14171A] mb-1">
-              Ready for Continuous Scanning
+              {t.readyContinuousTitle}
             </div>
             <p className="text-[11.5px] leading-relaxed">
-              Scan pages into <strong>{activeCategory.name}</strong>. Right-click the camera anytime to switch or add categories.
+              {t.readyContinuousBody(activeCategory.name)}
             </p>
           </div>
         ) : (
@@ -276,7 +280,7 @@ export function BatchPanel({
       {/* Sticky Footer: Total Size + Save PDF */}
       <div className="p-3.5 border-t border-[#E4E6E8] bg-white space-y-2">
         <div className="flex items-center justify-between text-[11.5px]">
-          <span className="text-[#6B7280]">Estimated PDF size</span>
+          <span className="text-[#6B7280]">{t.estPdfSize}</span>
           <span className="font-mono-num font-semibold text-[#14171A]">
             {pages.length} {pages.length === 1 ? 'page' : 'pages'} ·{' '}
             <span className="text-[#1E6B45]">
@@ -305,7 +309,7 @@ export function BatchPanel({
             ) : (
               <FileCheck2 className="w-4 h-4 text-[#48BB78]" />
             )}
-            <span>{isSaving ? 'Building PDF...' : 'Finish & Save PDF (Enter)'}</span>
+            <span>{isSaving ? t.buildingPdf : t.finishSavePdf}</span>
           </button>
         </div>
       </div>

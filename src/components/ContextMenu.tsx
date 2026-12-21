@@ -14,8 +14,10 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import type { Category, ContextMenuState, FilterMode, ScanMode } from '../types';
+import { getStrings, type Lang } from '../lib/i18n';
 
 interface ContextMenuProps {
+  lang: Lang;
   menu: ContextMenuState;
   categories: Category[];
   activeCategoryId: string;
@@ -40,6 +42,7 @@ interface ContextMenuProps {
 }
 
 export function ContextMenu({
+  lang,
   menu,
   categories,
   activeCategoryId,
@@ -61,6 +64,7 @@ export function ContextMenu({
   onOcrPage,
   onDeletePage,
 }: ContextMenuProps) {
+  const t = getStrings(lang);
   const [newCatName, setNewCatName] = useState('');
   const [showAddInput, setShowAddInput] = useState(false);
   const [showMoveList, setShowMoveList] = useState(false);
@@ -126,9 +130,9 @@ export function ContextMenu({
         <>
           <div className="px-3 py-1.5 border-b border-[#EFEFEF] flex items-center justify-between">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">
-              {batchCount > 0 ? 'Save Batch & Switch Category' : 'Document Category'}
+              {batchCount > 0 ? t.saveBatchSwitchCat : t.documentCategory}
             </span>
-            <span className="text-[10px] font-mono-num text-[#9CA3AF]">Keys 1–9</span>
+            <span className="text-[10px] font-mono-num text-[#9CA3AF]">{t.keys19}</span>
           </div>
 
           <div className="max-h-[190px] overflow-y-auto py-1">
@@ -177,14 +181,14 @@ export function ContextMenu({
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') submitNewCategory();
                   }}
-                  placeholder="New category name..."
+                  placeholder={t.addNewCatPlaceholder}
                   className="flex-1 min-w-0 px-2 py-1 text-[12px] rounded-md border border-[#D8DCE0] focus:outline-none focus:border-[#D93829]"
                 />
                 <button
                   onClick={submitNewCategory}
                   className="px-2 py-1 rounded-md bg-[#D93829] text-white text-[11px] font-medium hover:bg-[#B82C20] cursor-pointer"
                 >
-                  Add
+                  {t.addBtn}
                 </button>
               </div>
             ) : (
@@ -193,7 +197,7 @@ export function ContextMenu({
                 className="w-full px-2 py-1.5 rounded-md flex items-center gap-2 text-[#D93829] font-medium hover:bg-[#FFF5F4] transition-colors cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Add New Category...</span>
+                <span>{t.addNewCategory}</span>
               </button>
             )}
           </div>
@@ -209,7 +213,7 @@ export function ContextMenu({
               className="w-full px-3 py-1.5 flex items-center gap-2 text-[#14171A] hover:bg-[#F5F6F7] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
               <FilePlus2 className="w-3.5 h-3.5 text-[#4B5563]" />
-              <span>Save &amp; Start New Doc (same category)</span>
+              <span>{t.saveStartNewDoc}</span>
             </button>
 
             <button
@@ -221,7 +225,7 @@ export function ContextMenu({
               className="w-full px-3 py-1.5 flex items-center gap-2 text-[#14171A] hover:bg-[#F5F6F7] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
               <Undo2 className="w-3.5 h-3.5 text-[#4B5563]" />
-              <span>Undo Last Scan</span>
+              <span>{t.undoLastScan}</span>
               <span className="ml-auto text-[10px] font-mono-num text-[#9CA3AF]">Ctrl+Z</span>
             </button>
 
@@ -237,7 +241,7 @@ export function ContextMenu({
               ) : (
                 <Play className="w-3.5 h-3.5 text-[#2F855A]" />
               )}
-              <span>{isAutoRunning ? 'Pause Continuous Scan' : 'Resume Continuous Scan'}</span>
+              <span>{isAutoRunning ? t.pauseContinuous : t.resumeContinuous}</span>
             </button>
 
             <button
@@ -248,13 +252,13 @@ export function ContextMenu({
               className="w-full px-3 py-1.5 flex items-center gap-2 text-[#14171A] hover:bg-[#F5F6F7] cursor-pointer"
             >
               <RotateCw className="w-3.5 h-3.5 text-[#4B5563]" />
-              <span>Rotate Camera 90°</span>
+              <span>{t.rotateCamera90}</span>
             </button>
           </div>
 
           <div className="px-3 pt-1.5 pb-1 border-t border-[#EFEFEF]">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] mb-1">
-              Quick Scan Mode
+              {t.quickScanMode}
             </div>
             <div className="grid grid-cols-2 gap-1">
               {(
@@ -287,7 +291,7 @@ export function ContextMenu({
         /* Page Thumbnail Context Menu */
         <div className="py-1">
           <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] border-b border-[#EFEFEF] mb-1">
-            Scanned Page Actions
+            {t.scannedPageActions}
           </div>
 
           <button
@@ -296,7 +300,7 @@ export function ContextMenu({
           >
             <span className="flex items-center gap-2">
               <FolderInput className="w-3.5 h-3.5 text-[#D93829]" />
-              <span>Move Page to Category</span>
+              <span>{t.movePageToCat}</span>
             </span>
             <span className="text-[10px] text-[#9CA3AF]">{showMoveList ? '▾' : '▸'}</span>
           </button>
@@ -330,7 +334,7 @@ export function ContextMenu({
             className="w-full px-3 py-1.5 flex items-center gap-2 text-[#14171A] hover:bg-[#F5F6F7] cursor-pointer"
           >
             <Crop className="w-3.5 h-3.5 text-[#4B5563]" />
-            <span>Adjust 4-Corner Crop</span>
+            <span>{t.adjustCrop}</span>
           </button>
 
           <button
@@ -339,7 +343,7 @@ export function ContextMenu({
           >
             <span className="flex items-center gap-2">
               <SlidersHorizontal className="w-3.5 h-3.5 text-[#4B5563]" />
-              <span>Re-enhance Filter</span>
+              <span>{t.reEnhanceFilter}</span>
             </span>
             <span className="text-[10px] text-[#9CA3AF]">{showFilterList ? '▾' : '▸'}</span>
           </button>
@@ -376,7 +380,7 @@ export function ContextMenu({
             className="w-full px-3 py-1.5 flex items-center gap-2 text-[#14171A] hover:bg-[#F5F6F7] cursor-pointer"
           >
             <RotateCw className="w-3.5 h-3.5 text-[#4B5563]" />
-            <span>Rotate Page 90°</span>
+            <span>{t.rotatePage90}</span>
           </button>
 
           <button
@@ -387,7 +391,7 @@ export function ContextMenu({
             className="w-full px-3 py-1.5 flex items-center gap-2 text-[#14171A] hover:bg-[#F5F6F7] cursor-pointer"
           >
             <FileSearch className="w-3.5 h-3.5 text-[#4B5563]" />
-            <span>Run OCR &amp; Copy Text</span>
+            <span>{t.runOcrCopy}</span>
           </button>
 
           <div className="my-1 border-t border-[#EFEFEF]" />
@@ -400,7 +404,7 @@ export function ContextMenu({
             className="w-full px-3 py-1.5 flex items-center gap-2 text-[#B82C20] hover:bg-[#FFF5F4] cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>Delete Page</span>
+            <span>{t.deletePage}</span>
           </button>
         </div>
       )}

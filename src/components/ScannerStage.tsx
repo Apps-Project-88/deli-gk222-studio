@@ -32,7 +32,7 @@ import type {
   ScanMode,
   TriggerMode,
 } from '../types';
-import { COMPRESSION_PROFILES, type MotionState } from '../lib/vision';
+import { COMPRESSION_PROFILES, type BookCurveMode, type MotionState } from '../lib/vision';
 import {
   buildSoftwareCssFilter,
   DEFAULT_LIGHTING,
@@ -40,8 +40,10 @@ import {
   type HardwareLightCapabilities,
 } from '../lib/lighting';
 import type { DemoDocKind } from '../lib/camera';
+import { getStrings, type Lang } from '../lib/i18n';
 
 interface ScannerStageProps {
+  lang: Lang;
   videoRef: React.RefObject<HTMLVideoElement | null>;
   cameras: CameraInfo[];
   selectedCameraId: string;
@@ -63,6 +65,9 @@ interface ScannerStageProps {
   timerCountdown: number | null;
   timerIntervalSec: number;
   scanMode: ScanMode;
+  bookCurveMode: BookCurveMode;
+  bookCleanSpine: boolean;
+  bookRemoveFingers: boolean;
   idFrontPending: boolean;
   filter: FilterMode;
   compression: CompressionProfileId;
@@ -85,6 +90,9 @@ interface ScannerStageProps {
   onChangeTimerSec: (sec: number) => void;
   onPrimaryAction: () => void;
   onChangeScanMode: (mode: ScanMode) => void;
+  onChangeBookCurveMode: (mode: BookCurveMode) => void;
+  onToggleBookCleanSpine: () => void;
+  onToggleBookRemoveFingers: () => void;
   onCancelIdPending: () => void;
   onChangeFilter: (f: FilterMode) => void;
   onChangeCompression: (c: CompressionProfileId) => void;
@@ -93,6 +101,7 @@ interface ScannerStageProps {
 }
 
 export function ScannerStage({
+  lang,
   videoRef,
   cameras,
   selectedCameraId,
@@ -114,6 +123,9 @@ export function ScannerStage({
   timerCountdown,
   timerIntervalSec,
   scanMode,
+  bookCurveMode,
+  bookCleanSpine,
+  bookRemoveFingers,
   idFrontPending,
   filter,
   compression,
@@ -136,12 +148,16 @@ export function ScannerStage({
   onChangeTimerSec,
   onPrimaryAction,
   onChangeScanMode,
+  onChangeBookCurveMode,
+  onToggleBookCleanSpine,
+  onToggleBookRemoveFingers,
   onCancelIdPending,
   onChangeFilter,
   onChangeCompression,
   onCanvasContextMenu,
   onCanvasLeftClick,
 }: ScannerStageProps) {
+  const t = getStrings(lang);
   const [showCameraPopover, setShowCameraPopover] = useState(false);
   const [showLightPopover, setShowLightPopover] = useState(false);
 
@@ -155,10 +171,15 @@ export function ScannerStage({
     lighting.glareReduction ||
     lighting.torch;
 
-  const activePresetLabel =
-    lighting.preset === 'custom'
-      ? 'Custom'
-      : LIGHTING_PRESETS[lighting.preset]?.shortLabel || 'Auto';
+  const presetLabelMap: Record<LightingPresetId, string> = {
+    auto: t.presetAuto,
+    'bright-office': t.presetBright,
+    'dim-desk': t.presetDim,
+    'anti-glare': t.presetAntiGlare,
+    'warm-lamp': t.presetWarm,
+    custom: t.presetCustom,
+  };
+  const activePresetLabel = presetLabelMap[lighting.preset] || t.presetAuto;
 
   const transformStyle = {
     transform: `${mirror ? 'scaleX(-1) ' : ''}rotate(${rotation}deg)`,
@@ -191,7 +212,7 @@ export function ScannerStage({
         />
 
         {/* Real-time Auto-Crop Bounding Quad Overlay */}
-        {isCameraActive && autoCrop && liveQuad && rotation === 0 && !mirror && (
+        {isCameraActive && autoCrop && liveQuad && scanMode !== 'book-split' && rotation === 0 && !mirror && (
           <svg
             className="absolute inset-0 w-full h-full pointer-events-none"
             viewBox="0 0 100 100"
@@ -218,6 +239,59 @@ export function ScannerStage({
           </svg>
         )}
 
+        {/* Book Mode Center Spine Alignment Guide + Curve Correction Bar */}
+        {isCameraActive && scanMode === 'book-split' && (
+          <>
+            <div className="absolute inset-y-4 left-1/2 -translate-x-1/2 w-[2px] border-l-2 border-dashed border-[#D93829]/85 pointer-events-none z-10" />
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="absolute bottom-14 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 rounded-xl bg-black/78 backdrop-blur-md border border-white/15 text-white text-[11.5px]"
+            >
+              <span className="text-white/80 font-medium flex items-center gap-1.5">
+                <BookOpen className="w-3.5 h-3.5 text-[#F87171]" />
+                {t.bookSpineGuide}
+              </span>
+              <span className="h-3.5 w-px bg-white/20" />
+              <div className="flex items-center gap-1">
+                <span className="text-white/65">{t.bookCurveFix}:</span>
+                {(['auto', 'strong', 'off'] as BookCurveMode[]).map((cm) => (
+                  <button
+                    key={cm}
+                    onClick={() => onChangeBookCurveMode(cm)}
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold capitalize cursor-pointer ${
+                      bookCurveMode === cm
+                        ? 'bg-[#D93829] text-white'
+                        : 'bg-white/10 text-white/75 hover:text-white'
+                    }`}
+                  >
+                    {cm}
+                  </button>
+                ))}
+              </div>
+              <button
+                onClick={onToggleBookCleanSpine}
+                className={`px-2 py-0.5 rounded-md text-[11px] font-medium border cursor-pointer ${
+                  bookCleanSpine
+                    ? 'bg-[#1E6B45]/85 border-[#48BB78]/50 text-white'
+                    : 'bg-white/10 border-white/15 text-white/70'
+                }`}
+              >
+                {t.bookSpineClean}
+              </button>
+              <button
+                onClick={onToggleBookRemoveFingers}
+                className={`px-2 py-0.5 rounded-md text-[11px] font-medium border cursor-pointer ${
+                  bookRemoveFingers
+                    ? 'bg-[#1E6B45]/85 border-[#48BB78]/50 text-white'
+                    : 'bg-white/10 border-white/15 text-white/70'
+                }`}
+              >
+                {t.bookFingerClean}
+              </button>
+            </div>
+          </>
+        )}
+
         {/* Shutter Flash Overlay */}
         {shutterFlash && (
           <div className="absolute inset-0 bg-white pointer-events-none animate-shutter" />
@@ -242,7 +316,7 @@ export function ScannerStage({
             />
             <span>{activeCategoryName}</span>
             <span className="text-[10px] text-white/60 border-l border-white/20 pl-2">
-              Right-Click to switch
+              {t.rightClickToSwitch}
             </span>
           </button>
 
@@ -251,11 +325,11 @@ export function ScannerStage({
               <span className="text-[#F59E0B] font-semibold px-1">DEMO:</span>
               {(
                 [
-                  ['invoice', 'Invoice'],
-                  ['receipt', 'Receipt'],
-                  ['multi-receipt', '2 Receipts'],
-                  ['book', 'Book'],
-                  ['id-card', 'ID'],
+                  ['invoice', t.demoInvoice],
+                  ['receipt', t.demoReceipt],
+                  ['multi-receipt', t.demo2Receipts],
+                  ['book', t.demoBook],
+                  ['id-card', t.demoId],
                 ] as Array<[DemoDocKind, string]>
               ).map(([k, lbl]) => (
                 <button
@@ -288,17 +362,17 @@ export function ScannerStage({
                 />
                 <span className="font-medium">
                   {motionState === 'settling'
-                    ? `Hold still... ${Math.round(motionProgress * 100)}%`
+                    ? `${t.holdStill} ${Math.round(motionProgress * 100)}%`
                     : motionState === 'moving'
-                      ? 'Page turning detected...'
-                      : 'Auto-Scan Armed · Place next page'}
+                      ? t.pageTurning
+                      : t.autoScanArmed}
                 </span>
               </>
             ) : (
               <>
                 <Timer className="w-3.5 h-3.5 text-[#F59E0B]" />
                 <span className="font-mono-num font-semibold">
-                  Next snap in {timerCountdown ?? timerIntervalSec}s
+                  {t.nextSnapIn} {timerCountdown ?? timerIntervalSec}s
                 </span>
               </>
             )}
@@ -313,13 +387,13 @@ export function ScannerStage({
           >
             <CreditCard className="w-4 h-4 shrink-0" />
             <span>
-              <strong>ID Front captured!</strong> Flip the card over and capture the Back side.
+              <strong>{t.idFrontCaptured}</strong> {t.idFlipPrompt}
             </span>
             <button
               onClick={onCancelIdPending}
               className="px-2 py-0.5 rounded bg-white/20 hover:bg-white/30 text-[11px] cursor-pointer"
             >
-              Cancel
+              {t.cancel}
             </button>
           </div>
         )}
@@ -346,7 +420,7 @@ export function ScannerStage({
             }`}
           >
             <Sun className="w-3.5 h-3.5" />
-            <span>Light: {activePresetLabel}</span>
+            <span>{t.lightLabel}: {activePresetLabel}</span>
           </button>
 
           <button
@@ -368,7 +442,7 @@ export function ScannerStage({
             }`}
           >
             <ScanLine className="w-3.5 h-3.5" />
-            <span>Auto-Crop {autoCrop ? 'ON' : 'OFF'}</span>
+            <span>{autoCrop ? t.autoCropOn : t.autoCropOff}</span>
           </button>
 
           <button
@@ -400,7 +474,7 @@ export function ScannerStage({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <Sun className="w-4 h-4 text-[#D97706]" />
-                  <span className="font-semibold text-[12.5px]">Light &amp; Exposure</span>
+                  <span className="font-semibold text-[12.5px]">{t.lightExposure}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span
@@ -410,7 +484,7 @@ export function ScannerStage({
                         : 'bg-[#F7F7F5] text-[#6B7280] border-[#E4E6E8]'
                     }`}
                   >
-                    {lightCaps.hasHardwareControls && !isDemoMode ? 'GK222 Sensor Sync' : 'Software Light'}
+                    {lightCaps.hasHardwareControls && !isDemoMode ? t.gk222SensorSync : t.softwareLight}
                   </span>
                   <button
                     onClick={onResetLighting}
@@ -418,7 +492,7 @@ export function ScannerStage({
                     className="text-[11px] text-[#D93829] hover:underline flex items-center gap-0.5 cursor-pointer"
                   >
                     <RotateCcw className="w-3 h-3" />
-                    Reset
+                    {t.reset}
                   </button>
                 </div>
               </div>
@@ -440,7 +514,7 @@ export function ScannerStage({
                             : 'bg-[#F7F7F5] text-[#4B5563] border-[#E4E6E8] hover:border-[#9CA3AF]'
                         }`}
                       >
-                        {p.shortLabel}
+                        {presetLabelMap[pid]}
                       </button>
                     );
                   }
@@ -607,11 +681,11 @@ export function ScannerStage({
                   }
                   className="accent-[#D93829]"
                 />
-                <span>Anti-Glare mode (glossy IDs &amp; thermal receipts)</span>
+                <span>{t.antiGlareLabel}</span>
               </label>
 
               <p className="text-[10px] leading-snug text-[#6B7280] bg-[#F7F7F5] rounded-lg px-2.5 py-1.5 border border-[#EFEFEF]">
-                Tip: Use the GK222 arm&apos;s touch button for physical LED intensity, and these controls for live sensor exposure, white balance &amp; glare.
+                {t.lightTip}
               </p>
             </div>
           )}
@@ -619,13 +693,13 @@ export function ScannerStage({
           {showCameraPopover && (
             <div className="absolute bottom-10 right-0 w-72 bg-white rounded-xl border border-[#D8DCE0] shadow-2xl p-3.5 text-[12px] text-[#14171A] space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-[12.5px]">Camera Source</span>
+                <span className="font-semibold text-[12.5px]">{t.cameraSource}</span>
                 <button
                   onClick={onRefreshCameras}
                   className="text-[11px] text-[#4B5563] hover:text-[#14171A] flex items-center gap-1 cursor-pointer"
                 >
                   <RefreshCw className="w-3 h-3" />
-                  Refresh
+                  {t.refresh}
                 </button>
               </div>
               <select
@@ -642,7 +716,7 @@ export function ScannerStage({
                     {c.label}
                   </option>
                 ))}
-                <option value="__demo__">Demo Scanner Mat (No Hardware)</option>
+                <option value="__demo__">{t.demoOption}</option>
               </select>
 
               <div className="flex items-center justify-between pt-1 border-t border-[#EFEFEF]">
@@ -655,7 +729,7 @@ export function ScannerStage({
                   }`}
                 >
                   <FlipHorizontal2 className="w-3.5 h-3.5" />
-                  Mirror Flip
+                  {t.mirrorFlip}
                 </button>
                 <button
                   onClick={() => {
@@ -664,7 +738,7 @@ export function ScannerStage({
                   }}
                   className="text-[11px] text-[#D97706] font-medium hover:underline cursor-pointer"
                 >
-                  Open Light Controls →
+                  {t.openLightControls}
                 </button>
               </div>
             </div>
@@ -681,11 +755,10 @@ export function ScannerStage({
               <Camera className="w-7 h-7 text-white/80" />
             </div>
             <h3 className="text-white font-semibold text-[16px] mb-1">
-              {cameraError ? 'Camera Permission Needed' : 'Connect Your Deli GK222 Scanner'}
+              {cameraError ? t.cameraPermTitle : t.connectGk222Title}
             </h3>
             <p className="text-white/65 text-[12.5px] max-w-md mb-5 leading-relaxed">
-              {cameraError ||
-                'Plug your Deli GK222 into USB on Windows or Mac and allow camera access. Zero Chinese drivers needed.'}
+              {cameraError || t.connectGk222Desc}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               <button
@@ -693,14 +766,14 @@ export function ScannerStage({
                 className="px-4 py-2 rounded-xl bg-[#D93829] hover:bg-[#B82C20] text-white text-[13px] font-semibold flex items-center gap-2 cursor-pointer"
               >
                 <Camera className="w-4 h-4" />
-                Connect GK222 Camera
+                {t.connectGk222Btn}
               </button>
               <button
                 onClick={onStartDemo}
                 className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-[13px] font-medium flex items-center gap-2 cursor-pointer"
               >
                 <Sparkles className="w-4 h-4 text-[#F59E0B]" />
-                Try Demo Scanner Mat
+                {t.tryDemoBtn}
               </button>
             </div>
           </div>
@@ -760,17 +833,17 @@ export function ScannerStage({
             {triggerMode === 'manual' ? (
               <>
                 <Camera className="w-4 h-4" />
-                <span>{idFrontPending ? 'Capture ID Back' : 'Scan Page (Space)'}</span>
+                <span>{idFrontPending ? t.captureIdBack : t.scanPageSpace}</span>
               </>
             ) : isContinuousRunning ? (
               <>
                 <Pause className="w-4 h-4" />
-                <span>Pause Auto-Scan</span>
+                <span>{t.pauseAutoScan}</span>
               </>
             ) : (
               <>
                 <Play className="w-4 h-4 fill-current" />
-                <span>Start Continuous</span>
+                <span>{t.startContinuous}</span>
               </>
             )}
           </button>

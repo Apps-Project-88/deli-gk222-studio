@@ -2,8 +2,10 @@ import { useRef, useState } from 'react';
 import { X, RotateCcw, Check } from 'lucide-react';
 import type { QuadPoints, ScannedPage } from '../types';
 import { cloneQuad, FULL_QUAD } from '../lib/vision';
+import { getStrings, type Lang } from '../lib/i18n';
 
 interface CropModalProps {
+  lang: Lang;
   page: ScannedPage | null;
   onClose: () => void;
   onApply: (pageId: string, quad: QuadPoints) => void;
@@ -11,7 +13,8 @@ interface CropModalProps {
 
 const LABELS = ['TL', 'TR', 'BR', 'BL'];
 
-export function CropModal({ page, onClose, onApply }: CropModalProps) {
+export function CropModal({ lang, page, onClose, onApply }: CropModalProps) {
+  const t = getStrings(lang);
   const [quad, setQuad] = useState<QuadPoints>(() =>
     page ? cloneQuad(page.quad) : cloneQuad(FULL_QUAD)
   );
@@ -37,10 +40,8 @@ export function CropModal({ page, onClose, onApply }: CropModalProps) {
       <div className="bg-white rounded-2xl border border-[#E4E6E8] shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
         <div className="px-5 py-3.5 border-b border-[#E4E6E8] flex items-center justify-between">
           <div>
-            <h3 className="font-semibold text-[15px] text-[#14171A]">Adjust 4-Corner Perspective Crop</h3>
-            <p className="text-[12px] text-[#6B7280]">
-              Drag the 4 red corner handles to match the paper edges, then click Apply.
-            </p>
+            <h3 className="font-semibold text-[15px] text-[#14171A]">{t.cropTitle}</h3>
+            <p className="text-[12px] text-[#6B7280]">{t.cropDesc}</p>
           </div>
           <button
             onClick={onClose}
@@ -100,14 +101,14 @@ export function CropModal({ page, onClose, onApply }: CropModalProps) {
             className="px-3 py-1.5 rounded-lg text-[12px] font-medium bg-white border border-[#E4E6E8] text-[#4B5563] hover:text-[#14171A] flex items-center gap-1.5 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Reset to Full Frame
+            {t.resetFullFrame}
           </button>
           <div className="flex items-center gap-2">
             <button
               onClick={onClose}
               className="px-3.5 py-1.5 rounded-lg text-[12px] font-medium bg-white border border-[#E4E6E8] text-[#4B5563] hover:text-[#14171A] cursor-pointer"
             >
-              Cancel
+              {t.cancel}
             </button>
             <button
               onClick={() => {
@@ -117,7 +118,7 @@ export function CropModal({ page, onClose, onApply }: CropModalProps) {
               className="px-4 py-1.5 rounded-lg text-[12px] font-semibold bg-[#D93829] text-white hover:bg-[#B82C20] flex items-center gap-1.5 cursor-pointer"
             >
               <Check className="w-3.5 h-3.5" />
-              Apply Straighten &amp; Crop
+              {t.applyCrop}
             </button>
           </div>
         </div>

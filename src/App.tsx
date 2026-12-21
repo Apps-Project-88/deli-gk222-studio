@@ -30,13 +30,14 @@ import {
   detectAndSplitMultipleReceipts,
   detectDocumentQuad,
   enhanceDocument,
+  flattenAndSplitBookSpread,
   FULL_QUAD,
   isFullQuad,
   MotionDetector,
   perspectiveWarp,
   rotateCanvas,
+  type BookCurveMode,
   type MotionState,
-  splitBookSpread,
 } from './lib/vision';
 import {
   applyTrackLighting,
@@ -56,6 +57,7 @@ import {
   type DirHandleLike,
 } from './lib/storage';
 import { suggestNameAndCategoryWithGemini } from './lib/gemini';
+import type { Lang } from './lib/i18n';
 import { Header } from './components/Header';
 import { ScannerStage } from './components/ScannerStage';
 import { BatchPanel } from './components/BatchPanel';
@@ -117,6 +119,13 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export default function App() {
+  const [lang, setLang] = useState<Lang>(() => {
+    try {
+      return localStorage.getItem('deliscan_lang_v1') === 'bm' ? 'bm' : 'en';
+    } catch {
+      return 'en';
+    }
+  });
   const [categories, setCategories] = useState<Category[]>(() =>
     loadJson('deliscan_categories_v1', DEFAULT_CATEGORIES)
   );
@@ -160,6 +169,9 @@ export default function App() {
   const [motionProgress, setMotionProgress] = useState(0);
   const [timerCountdown, setTimerCountdown] = useState<number | null>(null);
   const [scanMode, setScanMode] = useState<ScanMode>('standard');
+  const [bookCurveMode, setBookCurveMode] = useState<BookCurveMode>('auto');
+  const [bookCleanSpine, setBookCleanSpine] = useState(true);
+  const [bookRemoveFingers, setBookRemoveFingers] = useState(true);
   const [filter, setFilter] = useState<FilterMode>('crisp');
   const [compression, setCompression] = useState<CompressionProfileId>('balanced');
 
@@ -210,6 +222,14 @@ export default function App() {
   }, [toast]);
 
   // Persist categories & settings
+  useEffect(() => {
+    try {
+      localStorage.setItem('deliscan_lang_v1', lang);
+    } catch {
+      // ignore
+    }
+  }, [lang]);
+
   useEffect(() => {
     try {
       localStorage.setItem('deliscan_categories_v1', JSON.stringify(categories));
@@ -487,9 +507,11 @@ export default function App() {
           newPages.push(pg);
         }
       } else if (scanMode === 'book-split') {
-        const detected = settings.autoCrop ? detectDocumentQuad(frame) : null;
-        const flat = detected ? perspectiveWarp(frame, detected.quad, 2400) : frame;
-        const [left, right] = splitBookSpread(flat);
+        const [left, right] = flattenAndSplitBookSpread(frame, {
+          curveMode: bookCurveMode,
+          cleanSpineShadow: bookCleanSpine,
+          removeFingers: bookRemoveFingers,
+        });
         newPages.push(
           await buildPageFromCanvas(left, { label: 'L', skipQuadDetect: true }),
           await buildPageFromCanvas(right, { label: 'R', skipQuadDetect: true })
@@ -544,6 +566,9 @@ export default function App() {
       setIsCapturing(false);
     }
   }, [
+    bookCleanSpine,
+    bookCurveMode,
+    bookRemoveFingers,
     buildPageFromCanvas,
     idFrontCanvas,
     isCapturing,
@@ -895,6 +920,8 @@ export default function App() {
   return (
     <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#F7F7F5] text-[#14171A]">
       <Header
+        lang={lang}
+        onChangeLang={setLang}
         cameraLabel={cameraLabel}
         cameraRes={cameraRes}
         isDemoMode={isDemoMode}
@@ -912,6 +939,7 @@ export default function App() {
 
       <main className="flex-1 min-h-0 flex overflow-hidden">
         <ScannerStage
+          lang={lang}
           videoRef={videoRef}
           cameras={cameras}
           selectedCameraId={selectedCameraId}
@@ -933,6 +961,9 @@ export default function App() {
           timerCountdown={timerCountdown}
           timerIntervalSec={settings.timerIntervalSec}
           scanMode={scanMode}
+          bookCurveMode={bookCurveMode}
+          bookCleanSpine={bookCleanSpine}
+          bookRemoveFingers={bookRemoveFingers}
           idFrontPending={Boolean(idFrontCanvas)}
           filter={filter}
           compression={compression}
@@ -983,6 +1014,9 @@ export default function App() {
               demoSimRef.current?.setDoc(demoMap[m], 1);
             }
           }}
+          onChangeBookCurveMode={setBookCurveMode}
+          onToggleBookCleanSpine={() => setBookCleanSpine((v) => !v)}
+          onToggleBookRemoveFingers={() => setBookRemoveFingers((v) => !v)}
           onCancelIdPending={() => setIdFrontCanvas(null)}
           onChangeFilter={setFilter}
           onChangeCompression={setCompression}
@@ -994,6 +1028,7 @@ export default function App() {
         />
 
         <BatchPanel
+          lang={lang}
           activeCategory={activeCategory}
           categories={categories}
           pages={pages}
@@ -1041,6 +1076,7 @@ export default function App() {
 
       {/* Smart Right-Click Context Menu */}
       <ContextMenu
+        lang={lang}
         menu={contextMenu}
         categories={categories}
         activeCategoryId={activeCategory.id}
@@ -1084,12 +1120,14 @@ export default function App() {
 
       {/* Modals & Interactive Welcome Tour */}
       <CropModal
+        lang={lang}
         page={cropPage}
         onClose={() => setCropPageId(null)}
         onApply={(pageId, quad) => reprocessPage(pageId, { quad })}
       />
 
       <WelcomeTour
+        lang={lang}
         open={showTour}
         onClose={() => {
           setShowTour(false);
@@ -1103,6 +1141,7 @@ export default function App() {
       />
 
       <GuideModal
+        lang={lang}
         open={showGuide}
         canInstallPwa={Boolean(deferredInstall)}
         onClose={() => setShowGuide(false)}
@@ -1111,6 +1150,7 @@ export default function App() {
       />
 
       <SettingsModal
+        lang={lang}
         open={showSettings}
         settings={settings}
         categories={categories}
@@ -1130,6 +1170,7 @@ export default function App() {
       />
 
       <HistoryModal
+        lang={lang}
         open={showHistory}
         items={history}
         onClose={() => setShowHistory(false)}
