@@ -1246,8 +1246,8 @@ export function ScannerStage({
             {(
               [
                 ['auto', t.modeAutoTurn, Zap, t.tips.autoTurn],
-                ['manual', t.modeManual, Hand, t.tips.manual],
                 ['timer', t.modeTimer, Timer, t.tips.timer],
+                ['manual', t.modeManual, Hand, t.tips.manual],
               ] as const
             ).map(([m, label, Icon, tipText]) => (
               <Tip key={m} text={tipText}>
