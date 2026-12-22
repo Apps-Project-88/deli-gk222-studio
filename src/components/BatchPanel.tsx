@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import {
   FileCheck2,
   Trash2,
@@ -10,6 +11,7 @@ import {
   MoreVertical,
   Loader2,
   PenTool,
+  Clock,
 } from 'lucide-react';
 import type { Category, ScannedPage } from '../types';
 import { getStrings, type Lang } from '../lib/i18n';
@@ -20,6 +22,7 @@ interface BatchPanelProps {
   activeCategory: Category;
   categories: Category[];
   pages: ScannedPage[];
+  latestPageIds: string[];
   filename: string;
   ocrEnabled: boolean;
   ocrRunning: boolean;
@@ -42,11 +45,24 @@ interface BatchPanelProps {
   onClearBatch: () => void;
 }
 
+function formatScanTime(ts: number): string {
+  const d = new Date(ts);
+  const datePart = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+  const timePart = d.toLocaleTimeString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  });
+  return `${datePart}, ${timePart}`;
+}
+
 export function BatchPanel({
   lang,
   activeCategory,
   categories,
   pages,
+  latestPageIds,
   filename,
   ocrEnabled,
   ocrRunning,
@@ -71,6 +87,17 @@ export function BatchPanel({
   const t = getStrings(lang);
   const totalKb = pages.reduce((acc, p) => acc + p.sizeKb, 0);
   const allBarcodes = Array.from(new Set(pages.flatMap((p) => p.barcodes || [])));
+  const gridScrollRef = useRef<HTMLDivElement | null>(null);
+  const prevCountRef = useRef<number>(pages.length);
+
+  useEffect(() => {
+    if (pages.length > prevCountRef.current) {
+      gridScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    prevCountRef.current = pages.length;
+  }, [pages.length]);
+
+  const displayPages = pages.map((page, origIdx) => ({ page, origIdx })).reverse();
 
   return (
     <aside
@@ -187,8 +214,11 @@ export function BatchPanel({
         </div>
       </div>
 
-      {/* Scanned Pages Grid */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2.5 bg-[#F7F7F5]/60">
+      {/* Scanned Pages Grid (Newest First) */}
+      <div
+        ref={gridScrollRef}
+        className="flex-1 overflow-y-auto p-3 space-y-2.5 bg-[#F7F7F5]/60"
+      >
         {pages.length === 0 ? (
           <div className="h-full min-h-[200px] flex flex-col items-center justify-center text-center px-4 text-[#6B7280]">
             <div className="w-11 h-11 rounded-xl bg-white border border-[#E4E6E8] flex items-center justify-center mb-3 shadow-2xs">
@@ -202,94 +232,123 @@ export function BatchPanel({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2.5">
-            {pages.map((p, idx) => (
-              <div
-                key={p.id}
-                onDoubleClick={() => onEditPage(p.id)}
-                onContextMenu={(e) => onPageContextMenu(e, p.id)}
-                title={t.doubleClickHint}
-                className="group relative bg-white rounded-xl border border-[#E4E6E8] overflow-hidden shadow-2xs hover:border-[#14171A]/40 transition-all cursor-zoom-in"
-              >
-                <div className="aspect-[3/4] bg-[#EFEFEF] flex items-center justify-center overflow-hidden p-1">
-                  <img
-                    src={p.processedDataUrl}
-                    alt={`Page ${idx + 1}`}
-                    className="max-w-full max-h-full object-contain shadow-2xs"
-                  />
-                </div>
-
-                {/* Page Index & Compact KB Badge */}
-                <div className="px-2 py-1.5 border-t border-[#EFEFEF] flex items-center justify-between text-[10.5px]">
-                  <span className="font-mono-num font-semibold text-[#14171A]">
-                    #{idx + 1}
-                    {p.label ? ` · ${p.label}` : ''}
-                  </span>
-                  <span className="font-mono-num text-[#1E6B45] bg-[#F0F9F4] px-1.5 py-0.5 rounded">
-                    {p.sizeKb} KB
-                  </span>
-                </div>
-
-                {/* Hover Quick Actions with clear labels */}
-                <div
-                  onDoubleClick={(e) => e.stopPropagation()}
-                  className="absolute top-1.5 right-1.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity"
-                >
-                  <button
-                    onClick={() => onEditPage(p.id)}
+          <>
+            <div className="flex items-center justify-between text-[10px] text-[#6B7280] px-0.5">
+              <span>{t.latestFirstHint}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {displayPages.map(({ page: p, origIdx }) => {
+                const isNew = latestPageIds.includes(p.id);
+                return (
+                  <div
+                    key={p.id}
+                    onDoubleClick={() => onEditPage(p.id)}
+                    onContextMenu={(e) => onPageContextMenu(e, p.id)}
                     title={t.doubleClickHint}
-                    className="h-6 px-1.5 rounded-md bg-[#D93829] text-white text-[10px] font-semibold flex items-center gap-1 hover:bg-[#B82C20] cursor-pointer shadow-xs"
+                    className={`group relative bg-white rounded-xl border overflow-hidden shadow-2xs hover:border-[#14171A]/40 transition-all cursor-zoom-in ${
+                      isNew
+                        ? 'border-[#D93829]/60 ring-1 ring-[#D93829]/20'
+                        : 'border-[#E4E6E8]'
+                    }`}
                   >
-                    <PenTool className="w-3 h-3" />
-                    <span>{t.editBtn}</span>
-                  </button>
-                  {idx > 0 && (
-                    <button
-                      onClick={() => onMovePageOrder(idx, -1)}
-                      title="Move earlier"
-                      className="h-6 px-1.5 rounded-md bg-black/75 text-white flex items-center justify-center hover:bg-black cursor-pointer"
-                    >
-                      <ArrowUp className="w-3 h-3" />
-                    </button>
-                  )}
-                  {idx < pages.length - 1 && (
-                    <button
-                      onClick={() => onMovePageOrder(idx, 1)}
-                      title="Move later"
-                      className="h-6 px-1.5 rounded-md bg-black/75 text-white flex items-center justify-center hover:bg-black cursor-pointer"
-                    >
-                      <ArrowDown className="w-3 h-3" />
-                    </button>
-                  )}
-                  <button
-                    onClick={() => onCropPage(p.id)}
-                    title="Adjust 4-corner crop"
-                    className="h-6 px-1.5 rounded-md bg-black/75 text-white text-[10px] font-medium flex items-center gap-1 hover:bg-black cursor-pointer"
-                  >
-                    <Crop className="w-3 h-3" />
-                    <span>{t.cropBtn}</span>
-                  </button>
-                  <button
-                    onClick={(e) => onPageContextMenu(e, p.id)}
-                    title="More page options (Right-Click)"
-                    className="h-6 px-1.5 rounded-md bg-black/75 text-white text-[10px] font-medium flex items-center gap-0.5 hover:bg-black cursor-pointer"
-                  >
-                    <MoreVertical className="w-3 h-3" />
-                    <span>{t.menuBtn}</span>
-                  </button>
-                </div>
+                    <div className="aspect-[3/4] bg-[#EFEFEF] flex items-center justify-center overflow-hidden p-1">
+                      <img
+                        src={p.processedDataUrl}
+                        alt={`Page ${origIdx + 1}`}
+                        className="max-w-full max-h-full object-contain shadow-2xs"
+                      />
+                    </div>
 
-                {p.ocr && (
-                  <span
-                    title="OCR text embedded"
-                    className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#14171A]/80 text-white text-[9px] font-mono-num font-semibold"
-                  >
-                    OCR
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
+                    {/* Page Index, KB Badge & Scan Date/Time */}
+                    <div className="px-2 py-1.5 border-t border-[#EFEFEF] space-y-0.5">
+                      <div className="flex items-center justify-between text-[10.5px]">
+                        <span className="font-mono-num font-semibold text-[#14171A] truncate">
+                          #{origIdx + 1}
+                          {p.label ? ` · ${p.label}` : ''}
+                        </span>
+                        <span className="font-mono-num text-[#1E6B45] bg-[#F0F9F4] px-1.5 py-0.5 rounded shrink-0">
+                          {p.sizeKb} KB
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 text-[9.5px] font-mono-num text-[#6B7280]">
+                        <Clock className="w-2.5 h-2.5 shrink-0 text-[#9CA3AF]" />
+                        <span className="truncate">{formatScanTime(p.createdAt)}</span>
+                      </div>
+                    </div>
+
+                    {/* Top-left NEW & OCR Badges */}
+                    {(isNew || p.ocr) && (
+                      <div className="absolute top-1.5 left-1.5 z-10 flex items-center gap-1 pointer-events-none">
+                        {isNew && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-[#D93829] text-white text-[9px] font-bold tracking-wider shadow-xs flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                            {t.newBadge}
+                          </span>
+                        )}
+                        {p.ocr && (
+                          <span
+                            title="OCR text embedded"
+                            className="px-1.5 py-0.5 rounded bg-[#14171A]/80 text-white text-[9px] font-mono-num font-semibold"
+                          >
+                            OCR
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Hover Quick Actions (compact wrap so buttons never clip off left edge) */}
+                    <div
+                      onDoubleClick={(e) => e.stopPropagation()}
+                      className="absolute inset-x-1 top-1 z-20 flex flex-wrap justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                      <button
+                        onClick={() => onEditPage(p.id)}
+                        title={t.doubleClickHint}
+                        className="h-5 px-1.5 rounded-md bg-[#D93829] text-white text-[9.5px] font-semibold flex items-center gap-0.5 hover:bg-[#B82C20] cursor-pointer shadow-xs"
+                      >
+                        <PenTool className="w-2.5 h-2.5" />
+                        <span>{t.editBtn}</span>
+                      </button>
+                      {origIdx < pages.length - 1 && (
+                        <button
+                          onClick={() => onMovePageOrder(origIdx, 1)}
+                          title="Move up"
+                          className="h-5 w-5 rounded-md bg-black/75 text-white flex items-center justify-center hover:bg-black cursor-pointer"
+                        >
+                          <ArrowUp className="w-2.5 h-2.5" />
+                        </button>
+                      )}
+                      {origIdx > 0 && (
+                        <button
+                          onClick={() => onMovePageOrder(origIdx, -1)}
+                          title="Move down"
+                          className="h-5 w-5 rounded-md bg-black/75 text-white flex items-center justify-center hover:bg-black cursor-pointer"
+                        >
+                          <ArrowDown className="w-2.5 h-2.5" />
+                        </button>
+                      )}
+                      <button
+                        onClick={() => onCropPage(p.id)}
+                        title="Adjust 4-corner crop"
+                        className="h-5 px-1.5 rounded-md bg-black/75 text-white text-[9.5px] font-medium flex items-center gap-0.5 hover:bg-black cursor-pointer"
+                      >
+                        <Crop className="w-2.5 h-2.5" />
+                        <span>{t.cropBtn}</span>
+                      </button>
+                      <button
+                        onClick={(e) => onPageContextMenu(e, p.id)}
+                        title="More page options (Right-Click)"
+                        className="h-5 px-1.5 rounded-md bg-black/75 text-white text-[9.5px] font-medium flex items-center gap-0.5 hover:bg-black cursor-pointer"
+                      >
+                        <MoreVertical className="w-2.5 h-2.5" />
+                        <span>{t.menuBtn}</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
         )}
       </div>
 

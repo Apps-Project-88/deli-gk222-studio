@@ -193,6 +193,7 @@ export default function App() {
   const [compression, setCompression] = useState<CompressionProfileId>('balanced');
 
   const [pages, setPages] = useState<ScannedPage[]>([]);
+  const [latestPageIds, setLatestPageIds] = useState<string[]>([]);
   const [idFrontCanvas, setIdFrontCanvas] = useState<HTMLCanvasElement | null>(null);
   const [docSeq, setDocSeq] = useState(1);
   const [filename, setFilename] = useState(() =>
@@ -565,6 +566,7 @@ export default function App() {
       if (newPages.length > 0) {
         const wasEmpty = pages.length === 0;
         setPages((prev) => [...prev, ...newPages]);
+        setLatestPageIds(newPages.map((p) => p.id));
 
         // Barcode auto-naming
         const firstCode = newPages.find((p) => p.barcodes?.length)?.barcodes?.[0];
@@ -733,6 +735,7 @@ export default function App() {
           const nextSeq = docSeq + 1;
           setDocSeq(nextSeq);
           setPages([]);
+          setLatestPageIds([]);
           setAiSummary(null);
           setAiSuggestedCategory(null);
           setFilename(makeDefaultFilename(targetCat.name, settings.filenamePattern, nextSeq));
@@ -1158,6 +1161,7 @@ export default function App() {
           activeCategory={activeCategory}
           categories={categories}
           pages={pages}
+          latestPageIds={latestPageIds}
           filename={filename}
           ocrEnabled={settings.ocrEnabled}
           ocrRunning={ocrRunning}
@@ -1194,6 +1198,7 @@ export default function App() {
           onSaveBatch={() => saveCurrentBatch()}
           onClearBatch={() => {
             setPages([]);
+            setLatestPageIds([]);
             setAiSummary(null);
             setAiSuggestedCategory(null);
             showToast('Cleared current unsaved batch.', 'info');

@@ -137,6 +137,8 @@ export interface Strings {
   // Batch Panel
   activeCategoryFolder: string;
   pageQueued: (n: number) => string;
+  latestFirstHint: string;
+  newBadge: string;
   pdfFilename: string;
   aiAnalyzing: string;
   aiSmartName: string;
@@ -391,6 +393,8 @@ const EN: Strings = {
 
   activeCategoryFolder: 'Active Category Folder',
   pageQueued: (n) => `${n} ${n === 1 ? 'page' : 'pages'} queued`,
+  latestFirstHint: 'Latest on top · PDF saves #1→#N',
+  newBadge: 'NEW',
   pdfFilename: 'PDF Filename',
   aiAnalyzing: 'Analyzing...',
   aiSmartName: 'AI Smart Name',
@@ -698,6 +702,8 @@ const BM: Strings = {
   pageQueued: (n) => `${n} page dalam queue`,
   pdfFilename: 'Nama File PDF',
   aiAnalyzing: 'Tengah analyze...',
+  latestFirstHint: 'Scan terbaru kat atas · PDF ikut #1→#N',
+  newBadge: 'NEW',
   aiSmartName: 'AI Smart Name',
   switchCatTo: (name) => `Tukar category ke "${name}" →`,
   searchablePdfOcr: 'Searchable PDF (Offline OCR)',
