@@ -42,18 +42,13 @@ export function Header({
               <div className="absolute -left-1.5 -right-1.5 top-1/2 -translate-y-1/2 h-[2.5px] bg-[#D93829] rounded-full" />
             </div>
           </div>
-          <div className="leading-tight">
-            <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-[14px] tracking-tight text-[#14171A]">
-                DeliScan Studio
-              </span>
-              <span className="text-[10px] font-mono-num font-semibold px-1.5 py-0.5 rounded bg-[#F2F3F4] text-[#4B5563] border border-[#E4E6E8]">
-                GK222
-              </span>
-            </div>
-            <div className="text-[11px] text-[#6B7280] hidden sm:block">
-              {t.subtitle}
-            </div>
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-[15px] tracking-tight text-[#14171A]">
+              DocScanner
+            </span>
+            <span className="text-[10px] font-mono-num font-semibold px-1.5 py-0.5 rounded bg-[#F2F3F4] text-[#4B5563] border border-[#E4E6E8]">
+              GK222
+            </span>
           </div>
         </div>
       </div>
