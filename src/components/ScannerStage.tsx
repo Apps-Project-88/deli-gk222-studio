@@ -79,6 +79,8 @@ interface ScannerStageProps {
   motionProgress: number;
   timerCountdown: number | null;
   timerIntervalSec: number;
+  timerRunCount: number;
+  timerMaxDocs: number;
   scanMode: ScanMode;
   bookCurveMode: BookCurveMode;
   bookCleanSpine: boolean;
@@ -158,6 +160,8 @@ export function ScannerStage({
   motionProgress,
   timerCountdown,
   timerIntervalSec,
+  timerRunCount,
+  timerMaxDocs,
   scanMode,
   bookCurveMode,
   bookCleanSpine,
@@ -1212,6 +1216,9 @@ export function ScannerStage({
                 <span className="font-mono-num font-semibold">
                   {t.nextSnapIn} {timerCountdown ?? timerIntervalSec}s
                 </span>
+                <span className="text-[11px] font-mono-num text-white/75 border-l border-white/20 pl-2">
+                  {timerRunCount}/{timerMaxDocs}
+                </span>
               </>
             )}
           </div>
@@ -1268,33 +1275,38 @@ export function ScannerStage({
 
           {triggerMode === 'timer' && (
             <Tip text={t.customTimerTip}>
-              <div className="h-8 inline-flex items-center rounded-lg border border-white/20 bg-black/75 backdrop-blur-md overflow-hidden text-[11.5px] font-mono-num text-white">
-                <button
-                  onClick={() => onChangeTimerSec(Math.max(1, timerIntervalSec - 1))}
-                  className="px-2 h-full hover:bg-white/15 text-white/85 font-bold cursor-pointer"
-                >
-                  −
-                </button>
-                <input
-                  type="number"
-                  min={1}
-                  max={60}
-                  value={timerIntervalSec}
-                  onChange={(e) => {
-                    const v = parseInt(e.target.value, 10);
-                    if (!Number.isNaN(v)) onChangeTimerSec(Math.max(1, Math.min(60, v)));
-                  }}
-                  className="w-10 text-center bg-black/40 h-full font-semibold text-white focus:outline-none border-x border-white/15"
-                />
-                <span className="px-1 text-[10.5px] text-white/70 bg-black/40 h-full flex items-center">
-                  s
+              <div className="inline-flex items-center gap-1.5">
+                <div className="h-8 inline-flex items-center rounded-lg border border-white/20 bg-black/75 backdrop-blur-md overflow-hidden text-[11.5px] font-mono-num text-white">
+                  <button
+                    onClick={() => onChangeTimerSec(Math.max(1, timerIntervalSec - 1))}
+                    className="px-2 h-full hover:bg-white/15 text-white/85 font-bold cursor-pointer"
+                  >
+                    −
+                  </button>
+                  <input
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={timerIntervalSec}
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value, 10);
+                      if (!Number.isNaN(v)) onChangeTimerSec(Math.max(1, Math.min(60, v)));
+                    }}
+                    className="w-10 text-center bg-black/40 h-full font-semibold text-white focus:outline-none border-x border-white/15"
+                  />
+                  <span className="px-1 text-[10.5px] text-white/70 bg-black/40 h-full flex items-center">
+                    s
+                  </span>
+                  <button
+                    onClick={() => onChangeTimerSec(Math.min(60, timerIntervalSec + 1))}
+                    className="px-2 h-full hover:bg-white/15 text-white/85 font-bold cursor-pointer border-l border-white/15"
+                  >
+                    +
+                  </button>
+                </div>
+                <span className="px-1.5 py-1 rounded-md bg-black/65 text-white/80 text-[10px] font-mono-num border border-white/15 backdrop-blur-md">
+                  max {timerMaxDocs}
                 </span>
-                <button
-                  onClick={() => onChangeTimerSec(Math.min(60, timerIntervalSec + 1))}
-                  className="px-2 h-full hover:bg-white/15 text-white/85 font-bold cursor-pointer border-l border-white/15"
-                >
-                  +
-                </button>
               </div>
             </Tip>
           )}

@@ -95,6 +95,8 @@ const OLD_DEFAULT_CATEGORY_IDS = new Set([
   'general',
 ]);
 
+const TIMER_MAX_DOCS = 20;
+
 const DEFAULT_SETTINGS: AppSettings = {
   ocrEnabled: false,
   ocrLanguages: ['eng'],
@@ -108,8 +110,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   filenamePattern: 'date-category',
   motionSensitivity: 6,
   settleDelayMs: 1100,
-  timerIntervalSec: 3,
-  barcodeAutoName: true,
+  timerIntervalSec: 2,
+  barcodeAutoName: false,
   cameraResolution: 'max',
 };
 
@@ -162,10 +164,19 @@ export default function App() {
     const cats = loadInitialCategories();
     return cats[0]?.id || 'utility-bills';
   });
-  const [settings, setSettings] = useState<AppSettings>(() => ({
-    ...DEFAULT_SETTINGS,
-    ...loadJson('deliscan_settings_v1', {}),
-  }));
+  const [settings, setSettings] = useState<AppSettings>(() => {
+    const saved = loadJson<Partial<AppSettings>>('deliscan_settings_v1', {});
+    const merged: AppSettings = { ...DEFAULT_SETTINGS, ...saved };
+    try {
+      if (localStorage.getItem('deliscan_timer_default_2s_v1') !== '1') {
+        if (merged.timerIntervalSec === 3) merged.timerIntervalSec = 2;
+        localStorage.setItem('deliscan_timer_default_2s_v1', '1');
+      }
+    } catch {
+      // ignore
+    }
+    return merged;
+  });
 
   // Camera & optics state
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -202,6 +213,8 @@ export default function App() {
   const [motionState, setMotionState] = useState<MotionState>('idle');
   const [motionProgress, setMotionProgress] = useState(0);
   const [timerCountdown, setTimerCountdown] = useState<number | null>(null);
+  const timerRunCountRef = useRef<number>(0);
+  const [timerRunCount, setTimerRunCount] = useState<number>(0);
   const [scanMode, setScanMode] = useState<ScanMode>('standard');
   const [bookCurveMode, setBookCurveMode] = useState<BookCurveMode>('auto');
   const [bookCleanSpine, setBookCleanSpine] = useState(true);
@@ -665,6 +678,14 @@ export default function App() {
     showToast,
   ]);
 
+  // Reset Interval Timer document counter only when stopped or mode changes
+  useEffect(() => {
+    if (!isContinuousRunning || triggerMode !== 'timer') {
+      timerRunCountRef.current = 0;
+      setTimerRunCount(0);
+    }
+  }, [isContinuousRunning, triggerMode]);
+
   // Continuous Scanning Loops (Auto-Detect Motion + Interval Timer)
   useEffect(() => {
     if (!isCameraActive || !isContinuousRunning) {
@@ -694,12 +715,31 @@ export default function App() {
     }
 
     if (triggerMode === 'timer') {
+      if (timerRunCountRef.current >= TIMER_MAX_DOCS) {
+        setIsContinuousRunning(false);
+        return;
+      }
       let remaining = settings.timerIntervalSec;
       setTimerCountdown(remaining);
       const id = setInterval(() => {
+        if (isCapturing) return;
         remaining -= 1;
         if (remaining <= 0) {
+          const nextCount = timerRunCountRef.current + 1;
+          timerRunCountRef.current = nextCount;
+          setTimerRunCount(nextCount);
           captureNow();
+          if (nextCount >= TIMER_MAX_DOCS) {
+            clearInterval(id);
+            setIsContinuousRunning(false);
+            showToast(
+              lang === 'bm'
+                ? 'Interval Timer auto-stop pada had 20 dokumen (elak overscan).'
+                : 'Interval Timer stopped at 20-document limit (overscan protection).',
+              'info'
+            );
+            return;
+          }
           remaining = settings.timerIntervalSec;
         }
         setTimerCountdown(remaining);
@@ -711,9 +751,11 @@ export default function App() {
     isCameraActive,
     isCapturing,
     isContinuousRunning,
+    lang,
     settings.motionSensitivity,
     settings.settleDelayMs,
     settings.timerIntervalSec,
+    showToast,
     triggerMode,
   ]);
 
@@ -1270,6 +1312,8 @@ export default function App() {
           motionProgress={motionProgress}
           timerCountdown={timerCountdown}
           timerIntervalSec={settings.timerIntervalSec}
+          timerRunCount={timerRunCount}
+          timerMaxDocs={TIMER_MAX_DOCS}
           scanMode={scanMode}
           bookCurveMode={bookCurveMode}
           bookCleanSpine={bookCleanSpine}

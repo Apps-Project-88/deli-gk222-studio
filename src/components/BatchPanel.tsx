@@ -3,7 +3,6 @@ import {
   FileCheck2,
   Trash2,
   FileSearch,
-  QrCode,
   ArrowUp,
   ArrowDown,
   Crop,
@@ -87,7 +86,6 @@ export function BatchPanel({
   onClearBatch,
 }: BatchPanelProps) {
   const t = getStrings(lang);
-  const allBarcodes = Array.from(new Set(pages.flatMap((p) => p.barcodes || [])));
   const gridScrollRef = useRef<HTMLDivElement | null>(null);
   const prevCountRef = useRef<number>(pages.length);
 
@@ -139,14 +137,6 @@ export function BatchPanel({
                 {t.switchCatTo(aiSuggestedCategory)}
               </button>
             )}
-          </div>
-        )}
-
-        {/* Barcode / QR Chip */}
-        {allBarcodes.length > 0 && (
-          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F0F9F4] border border-[#C6E8D5] text-[11px] text-[#1E6B45]">
-            <QrCode className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate font-mono-num">{allBarcodes.join(' · ')}</span>
           </div>
         )}
 
