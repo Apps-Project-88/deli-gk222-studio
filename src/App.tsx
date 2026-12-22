@@ -849,8 +849,8 @@ export default function App() {
       if (categories.length <= 1) {
         showToast(
           lang === 'bm'
-            ? 'Kena tinggal sekurang-kurangnya 1 Document Type.'
-            : 'Keep at least 1 Document Type.',
+            ? 'Kena tinggal sekurang-kurangnya 1 Category.'
+            : 'Keep at least 1 Category.',
           'info'
         );
         return;
@@ -903,8 +903,8 @@ export default function App() {
     });
     showToast(
       lang === 'bm'
-        ? 'Default Document Types dah restore!'
-        : 'Default Document Types restored!',
+        ? 'Default Categories dah restore!'
+        : 'Default Categories restored!',
       'ok'
     );
   }, [lang, showToast]);

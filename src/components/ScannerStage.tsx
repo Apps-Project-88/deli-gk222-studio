@@ -238,9 +238,70 @@ export function ScannerStage({
 
   return (
     <div className="flex-1 min-w-0 flex flex-col bg-[#F7F7F5] p-3 gap-2.5 overflow-hidden">
-      {/* Top Bar: Document Type Chips (+ Add / × Remove) + PDF Filename */}
+      {/* Top Bar: Scan Modes/Filter/Size (Row 1), Categories (Row 2), PDF Filename (Row 3) */}
       <div className="bg-white rounded-2xl border border-[#E4E6E8] px-3 py-2 shadow-2xs space-y-1.5 select-none">
-        {/* Row 1: Document Type chips with inline add/remove */}
+        {/* Row 1: Scan Modes, Enhancement Filter, and Smart File Size Preset */}
+        <div
+          className="flex flex-wrap items-center gap-2 pb-1.5 border-b border-[#EFEFEF]"
+          data-tour="size-filter"
+        >
+          {/* Special Scan Modes — always show icon + name */}
+          <div className="inline-flex rounded-xl bg-[#F2F3F4] p-0.5 border border-[#E4E6E8] text-[11px]">
+            {(
+              [
+                ['standard', t.scanDoc, FileText, t.tips.docMode],
+                ['id-card', t.scanId, CreditCard, t.tips.idMode],
+                ['multi-receipt', t.scanMultiReceipt, ReceiptText, t.tips.multiReceiptMode],
+                ['book-split', t.scanBook, BookOpen, t.tips.bookMode],
+              ] as const
+            ).map(([m, label, Icon, tipText]) => (
+              <Tip key={m} text={tipText} placement="bottom">
+                <button
+                  onClick={() => onChangeScanMode(m)}
+                  className={`px-2.5 py-1 rounded-[9px] font-medium flex items-center gap-1 transition-all cursor-pointer ${
+                    scanMode === m
+                      ? 'bg-white text-[#14171A] shadow-2xs'
+                      : 'text-[#6B7280] hover:text-[#14171A]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{label}</span>
+                </button>
+              </Tip>
+            ))}
+          </div>
+
+          {/* Document Filter */}
+          <Tip text={t.tips.filterSelect} placement="bottom">
+            <select
+              value={filter}
+              onChange={(e) => onChangeFilter(e.target.value as FilterMode)}
+              className="h-7 px-2.5 rounded-xl border border-[#E4E6E8] bg-[#F7F7F5] text-[11.5px] font-medium text-[#14171A] cursor-pointer"
+            >
+              <option value="crisp">{t.filterCrisp}</option>
+              <option value="bw">{t.filterBw}</option>
+              <option value="grayscale">{t.filterGray}</option>
+              <option value="original">{t.filterOriginal}</option>
+            </select>
+          </Tip>
+
+          {/* Compact File Size / Resolution Profile */}
+          <Tip text={t.tips.sizeSelect} placement="bottom">
+            <select
+              value={compression}
+              onChange={(e) => onChangeCompression(e.target.value as CompressionProfileId)}
+              className="h-7 px-2.5 rounded-xl border border-[#B7E1CA] bg-[#F0F9F4] text-[11.5px] font-medium text-[#1E6B45] cursor-pointer"
+            >
+              {Object.values(COMPRESSION_PROFILES).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {t.sizePrefix}: {p.shortLabel} ({p.targetKb})
+                </option>
+              ))}
+            </select>
+          </Tip>
+        </div>
+
+        {/* Row 2: Categories chips with inline add/remove */}
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] mr-0.5 shrink-0">
             {t.activeCategoryFolder}
@@ -1281,66 +1342,6 @@ export function ScannerStage({
             </div>
           </div>
         )}
-      </div>
-
-      {/* Slim Bottom Studio Control Dock: Scan Modes, Filter & Smart Size */}
-      <div className="shrink-0 bg-white rounded-2xl border border-[#E4E6E8] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-2" data-tour="size-filter">
-          {/* Special Scan Modes — always show icon + name */}
-          <div className="inline-flex rounded-xl bg-[#F2F3F4] p-0.5 border border-[#E4E6E8] text-[11px]">
-            {(
-              [
-                ['standard', t.scanDoc, FileText, t.tips.docMode],
-                ['id-card', t.scanId, CreditCard, t.tips.idMode],
-                ['multi-receipt', t.scanMultiReceipt, ReceiptText, t.tips.multiReceiptMode],
-                ['book-split', t.scanBook, BookOpen, t.tips.bookMode],
-              ] as const
-            ).map(([m, label, Icon, tipText]) => (
-              <Tip key={m} text={tipText}>
-                <button
-                  onClick={() => onChangeScanMode(m)}
-                  className={`px-2.5 py-1.5 rounded-[9px] font-medium flex items-center gap-1 transition-all cursor-pointer ${
-                    scanMode === m
-                      ? 'bg-white text-[#14171A] shadow-2xs'
-                      : 'text-[#6B7280] hover:text-[#14171A]'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{label}</span>
-                </button>
-              </Tip>
-            ))}
-          </div>
-
-          {/* Document Filter */}
-          <Tip text={t.tips.filterSelect}>
-            <select
-              value={filter}
-              onChange={(e) => onChangeFilter(e.target.value as FilterMode)}
-              className="h-8 px-2.5 rounded-xl border border-[#E4E6E8] bg-[#F7F7F5] text-[12px] font-medium text-[#14171A] cursor-pointer"
-            >
-              <option value="crisp">{t.filterCrisp}</option>
-              <option value="bw">{t.filterBw}</option>
-              <option value="grayscale">{t.filterGray}</option>
-              <option value="original">{t.filterOriginal}</option>
-            </select>
-          </Tip>
-
-          {/* Compact File Size / Resolution Profile */}
-          <Tip text={t.tips.sizeSelect}>
-            <select
-              value={compression}
-              onChange={(e) => onChangeCompression(e.target.value as CompressionProfileId)}
-              className="h-8 px-2.5 rounded-xl border border-[#B7E1CA] bg-[#F0F9F4] text-[12px] font-medium text-[#1E6B45] cursor-pointer"
-            >
-              {Object.values(COMPRESSION_PROFILES).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {t.sizePrefix}: {p.shortLabel} ({p.targetKb})
-                </option>
-              ))}
-            </select>
-          </Tip>
-        </div>
       </div>
     </div>
   );
