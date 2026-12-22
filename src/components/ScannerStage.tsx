@@ -26,6 +26,8 @@ import {
   Loader2,
   Plus,
   X,
+  FolderOpen,
+  CheckCircle2,
 } from 'lucide-react';
 import type {
   CameraInfo,
@@ -89,10 +91,12 @@ interface ScannerStageProps {
   activeCategoryName: string;
   activeCategoryColor: string;
   filename: string;
+  saveFolderName: string | null;
   aiBusy: boolean;
   pageCount: number;
   shutterFlash: boolean;
   isCapturing: boolean;
+  onPickFolder: () => void;
   onSelectCategory: (id: string) => void;
   onAddCategory: (name: string) => void;
   onDeleteCategory: (id: string) => void;
@@ -166,10 +170,12 @@ export function ScannerStage({
   activeCategoryName,
   activeCategoryColor,
   filename,
+  saveFolderName,
   aiBusy,
   pageCount,
   shutterFlash,
   isCapturing,
+  onPickFolder,
   onSelectCategory,
   onAddCategory,
   onDeleteCategory,
@@ -412,8 +418,29 @@ export function ScannerStage({
           )}
         </div>
 
-        {/* Row 2: PDF Filename input + AI Smart Name button */}
-        <div className="flex items-center gap-2">
+        {/* Row 3: Select Save Folder + PDF Filename input + AI Smart Name button */}
+        <div className="flex flex-wrap items-center gap-2">
+          <Tip text={t.tips.saveFolder} placement="bottom">
+            <button
+              data-tour="save-folder"
+              onClick={onPickFolder}
+              className={`h-7 px-2.5 rounded-lg text-[11.5px] font-medium flex items-center gap-1.5 border transition-colors cursor-pointer shrink-0 ${
+                saveFolderName
+                  ? 'bg-[#F0F9F4] border-[#B7E1CA] text-[#1E6B45] hover:bg-[#E4F4EB]'
+                  : 'bg-[#FFF5F4] border-[#F4C7C3] text-[#B82C20] hover:bg-[#FEEAE8]'
+              }`}
+            >
+              {saveFolderName ? (
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <FolderOpen className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span className="max-w-[140px] truncate">
+                {saveFolderName ? saveFolderName : t.selectSaveFolder}
+              </span>
+            </button>
+          </Tip>
+          <span className="h-4 w-px bg-[#E4E6E8] shrink-0" />
           <label className="text-[10.5px] font-medium text-[#6B7280] shrink-0">
             {t.pdfFilename}
           </label>

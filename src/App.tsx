@@ -1090,10 +1090,8 @@ export default function App() {
       <Header
         lang={lang}
         onChangeLang={setLang}
-        saveFolderName={saveDir?.name || null}
         canInstallPwa={Boolean(deferredInstall)}
         historyCount={history.length}
-        onPickFolder={handlePickFolder}
         onOpenGuide={() => setShowGuide(true)}
         onStartTour={() => setShowTour(true)}
         onInstallPwa={handleInstallPwa}
@@ -1140,10 +1138,12 @@ export default function App() {
           activeCategoryName={activeCategory.name}
           activeCategoryColor={activeCategory.color}
           filename={filename}
+          saveFolderName={saveDir?.name || null}
           aiBusy={aiBusy}
           pageCount={pages.length}
           shutterFlash={shutterFlash}
           isCapturing={isCapturing}
+          onPickFolder={handlePickFolder}
           onSelectCategory={handleSelectCategory}
           onAddCategory={(name) => handleAddCategory(name)}
           onDeleteCategory={handleDeleteCategory}

@@ -1,11 +1,9 @@
 import {
-  FolderOpen,
   PlayCircle,
   HelpCircle,
   Download,
   History,
   Settings,
-  CheckCircle2,
 } from 'lucide-react';
 import { getStrings, type Lang } from '../lib/i18n';
 import { Tip } from './Tip';
@@ -13,10 +11,8 @@ import { Tip } from './Tip';
 interface HeaderProps {
   lang: Lang;
   onChangeLang: (lang: Lang) => void;
-  saveFolderName: string | null;
   canInstallPwa: boolean;
   historyCount: number;
-  onPickFolder: () => void;
   onOpenGuide: () => void;
   onStartTour: () => void;
   onInstallPwa: () => void;
@@ -27,10 +23,8 @@ interface HeaderProps {
 export function Header({
   lang,
   onChangeLang,
-  saveFolderName,
   canInstallPwa,
   historyCount,
-  onPickFolder,
   onOpenGuide,
   onStartTour,
   onInstallPwa,
@@ -64,29 +58,8 @@ export function Header({
         </div>
       </div>
 
-      {/* Right: Folder, Guide Video, Tour, Install, History, Settings */}
+      {/* Right: Guide Video, Tour, Install, History, Settings */}
       <div className="flex items-center gap-1.5 shrink-0">
-        <Tip text={t.tips.saveFolder} placement="bottom">
-          <button
-            data-tour="save-folder"
-            onClick={onPickFolder}
-            className={`h-8 px-2.5 rounded-lg text-[12px] font-medium flex items-center gap-1.5 border transition-colors cursor-pointer ${
-              saveFolderName
-                ? 'bg-[#F0F9F4] border-[#B7E1CA] text-[#1E6B45] hover:bg-[#E4F4EB]'
-                : 'bg-[#FFF5F4] border-[#F4C7C3] text-[#B82C20] hover:bg-[#FEEAE8]'
-            }`}
-          >
-            {saveFolderName ? (
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-            ) : (
-              <FolderOpen className="w-3.5 h-3.5 shrink-0" />
-            )}
-            <span className="max-w-[125px] truncate">
-              {saveFolderName ? saveFolderName : t.selectSaveFolder}
-            </span>
-          </button>
-        </Tip>
-
         <Tip text={t.tips.videoGuide} placement="bottom">
           <button
             data-tour="watch-guide"
