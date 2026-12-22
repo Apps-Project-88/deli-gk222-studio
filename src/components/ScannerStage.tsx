@@ -1311,7 +1311,7 @@ export function ScannerStage({
               disabled={!isCameraActive || isCapturing}
               className={`h-9 px-4 rounded-xl text-[12.5px] font-semibold flex items-center gap-2 transition-all shadow-lg disabled:opacity-45 cursor-pointer ${
                 triggerMode === 'manual'
-                  ? 'bg-[#D93829] hover:bg-[#B82C20] text-white'
+                  ? 'bg-[#16A34A] hover:bg-[#15803D] text-white'
                   : isContinuousRunning
                     ? 'bg-[#DC2626] hover:bg-[#B91C1C] text-white ring-2 ring-[#FCA5A5]/45'
                     : 'bg-[#16A34A] hover:bg-[#15803D] text-white'
