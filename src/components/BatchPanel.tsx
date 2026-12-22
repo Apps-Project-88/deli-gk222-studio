@@ -208,27 +208,41 @@ export function BatchPanel({
                 return (
                   <div
                     key={p.id}
+                    onClick={() => onToggleSelectPage(p.id)}
                     onDoubleClick={() => onEditPage(p.id)}
                     onContextMenu={(e) => onPageContextMenu(e, p.id)}
                     title={t.doubleClickHint}
-                    className={`group relative rounded-xl border overflow-hidden shadow-2xs hover:border-[#14171A]/40 transition-all cursor-zoom-in ${
+                    className={`group relative rounded-xl border overflow-hidden shadow-2xs hover:border-[#2563EB]/60 transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-[#F8FAFF] border-[#2563EB] ring-2 ring-[#2563EB]/25'
+                        ? 'bg-[#EFF6FF] border-[#2563EB] ring-2 ring-[#2563EB]/45 shadow-sm'
                         : isNew
                           ? 'bg-white border-[#D93829]/60 ring-1 ring-[#D93829]/20'
                           : 'bg-white border-[#E4E6E8]'
                     }`}
                   >
-                    <div className="aspect-[3/4] bg-[#EFEFEF] flex items-center justify-center overflow-hidden p-1">
+                    <div
+                      className={`relative aspect-[3/4] flex items-center justify-center overflow-hidden p-1 transition-colors ${
+                        isSelected ? 'bg-[#DBEAFE]' : 'bg-[#EFEFEF]'
+                      }`}
+                    >
                       <img
                         src={p.processedDataUrl}
                         alt={`Page ${origIdx + 1}`}
                         className="max-w-full max-h-full object-contain shadow-2xs"
                       />
+                      {isSelected && (
+                        <div className="absolute inset-0 bg-[#2563EB]/12 pointer-events-none" />
+                      )}
                     </div>
 
                     {/* Tick Box, Page Index, KB Badge & Scan Date/Time */}
-                    <div className="px-2 py-1.5 border-t border-[#EFEFEF] space-y-0.5">
+                    <div
+                      className={`px-2 py-1.5 border-t space-y-0.5 transition-colors ${
+                        isSelected
+                          ? 'border-[#BFDBFE] bg-[#EFF6FF]'
+                          : 'border-[#EFEFEF]'
+                      }`}
+                    >
                       <div className="flex items-center justify-between gap-1 text-[10.5px]">
                         <label
                           onClick={(e) => e.stopPropagation()}
@@ -286,6 +300,7 @@ export function BatchPanel({
 
                     {/* Hover Quick Actions (compact wrap so buttons never clip off left edge) */}
                     <div
+                      onClick={(e) => e.stopPropagation()}
                       onDoubleClick={(e) => e.stopPropagation()}
                       className="absolute inset-x-1 top-1 z-20 flex flex-wrap justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity"
                     >

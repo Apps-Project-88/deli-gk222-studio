@@ -17,6 +17,8 @@ import {
   Crop,
   Check,
   AlignVerticalJustifyCenter,
+  Clock,
+  FileText,
 } from 'lucide-react';
 import type { ScannedPage } from '../types';
 import { autoDeskewCanvas, compressToJpeg, rotateCanvas } from '../lib/vision';
@@ -28,6 +30,8 @@ type EditorTool = 'pan' | 'pen' | 'highlight' | 'whiteout' | 'redact' | 'text';
 interface PageEditorModalProps {
   lang: Lang;
   page: ScannedPage | null;
+  filename: string;
+  pageNumber?: number;
   onClose: () => void;
   onOpenCrop: (pageId: string) => void;
   onSaveEdited: (
@@ -50,9 +54,27 @@ const HIGHLIGHT_COLORS = [
   { hex: '#FB7185', name: 'Pink' },
 ];
 
+function formatEditorDateTime(ts: number): string {
+  const d = new Date(ts);
+  const datePart = d.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+  const timePart = d.toLocaleTimeString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  });
+  return `${datePart}, ${timePart}`;
+}
+
 export function PageEditorModal({
   lang,
   page,
+  filename,
+  pageNumber,
   onClose,
   onOpenCrop,
   onSaveEdited,
@@ -373,6 +395,31 @@ export function PageEditorModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-[2px] flex flex-col overflow-hidden select-none">
+      {/* Document Metadata Bar: Page #, File Name, KB & Date/Time */}
+      <div className="shrink-0 bg-[#FAFBF9] border-b border-[#E4E6E8] px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+        <div className="flex items-center gap-2 min-w-0">
+          {pageNumber !== undefined && (
+            <span className="px-1.5 py-0.5 rounded bg-[#14171A] text-white font-mono-num text-[11px] font-semibold shrink-0">
+              #{pageNumber}
+              {page.label ? ` · ${page.label}` : ''}
+            </span>
+          )}
+          <div className="flex items-center gap-1.5 min-w-0 text-[#14171A] font-mono-num font-semibold">
+            <FileText className="w-3.5 h-3.5 text-[#D93829] shrink-0" />
+            <span className="truncate" title={`${filename}.pdf`}>
+              {filename}.pdf
+            </span>
+          </div>
+          <span className="px-1.5 py-0.5 rounded bg-[#F0F9F4] text-[#1E6B45] font-mono-num text-[11px] shrink-0">
+            {page.sizeKb} KB
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5 font-mono-num text-[11.5px] text-[#4B5563] shrink-0">
+          <Clock className="w-3.5 h-3.5 text-[#6B7280]" />
+          <span>{formatEditorDateTime(page.createdAt)}</span>
+        </div>
+      </div>
+
       {/* Top Studio Editor Toolbar */}
       <div className="shrink-0 bg-white border-b border-[#E4E6E8] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-sm">
         {/* Left: Tools */}
@@ -463,7 +510,7 @@ export function PageEditorModal({
 
           {tool !== 'pan' && tool !== 'redact' && (
             <div className="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-[#F7F7F5] border border-[#E4E6E8] text-[11.5px]">
-              <span className="text-[#4B5563] font-medium">{t.sizePrefix}</span>
+              <span className="text-[#4B5563] font-medium">{lang === 'bm' ? 'Saiz' : 'Size'}</span>
               <input
                 type="range"
                 min={2}

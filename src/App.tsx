@@ -1269,6 +1269,7 @@ export default function App() {
 
   const cropPage = pages.find((p) => p.id === cropPageId) || null;
   const editPage = pages.find((p) => p.id === editPageId) || null;
+  const editPageIndex = editPage ? pages.findIndex((p) => p.id === editPage.id) : -1;
   const activeSelectedIds = selectedPageIds.filter((id) => pages.some((p) => p.id === id));
 
   return (
@@ -1547,6 +1548,8 @@ export default function App() {
       <PageEditorModal
         lang={lang}
         page={editPage}
+        filename={filename}
+        pageNumber={editPageIndex >= 0 ? editPageIndex + 1 : undefined}
         onClose={() => setEditPageId(null)}
         onOpenCrop={(id) => setCropPageId(id)}
         onSaveEdited={(pageId, res) => {
