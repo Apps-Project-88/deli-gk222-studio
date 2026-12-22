@@ -66,6 +66,7 @@ import {
 } from './lib/storage';
 import { suggestNameAndCategoryWithGemini } from './lib/gemini';
 import { playStudioSoundById } from './lib/sounds';
+import { parseShareAccessFromUrl, sharePdfBlobOutside } from './lib/share';
 import type { Lang } from './lib/i18n';
 import { Header } from './components/Header';
 import { ScannerStage } from './components/ScannerStage';
@@ -77,6 +78,7 @@ import { WelcomeTour } from './components/WelcomeTour';
 import { GuideModal } from './components/GuideModal';
 import { SettingsModal } from './components/SettingsModal';
 import { HistoryModal } from './components/HistoryModal';
+import { ShareModal } from './components/ShareModal';
 
 const DEFAULT_CATEGORIES: Category[] = [
   { id: 'utility-bills', name: 'Utility Bills', color: '#0891B2' },
@@ -258,6 +260,14 @@ export default function App() {
   const [showGuide, setShowGuide] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [showShare, setShowShare] = useState(false);
+  const [operatorLocked, setOperatorLocked] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('deliscan_operator_locked_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [draftHydrated, setDraftHydrated] = useState(false);
   const [showExitModal, setShowExitModal] = useState(false);
   const [exitedCleanly, setExitedCleanly] = useState(false);
@@ -367,6 +377,42 @@ export default function App() {
     };
     window.addEventListener('beforeinstallprompt', handler);
     return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  // Apply shared Staff/Intern access link (?setup=...) if present on load
+  useEffect(() => {
+    const preset = parseShareAccessFromUrl();
+    if (!preset) return;
+    setCategories(preset.categories);
+    setActiveCategoryId(preset.categories[0].id);
+    setLang(preset.lang);
+    setFilter(preset.filter);
+    setCompression(preset.compression);
+    setSettings((prev) => ({
+      ...prev,
+      timerIntervalSec: preset.timerIntervalSec,
+      filenamePattern: preset.filenamePattern,
+    }));
+    const locked = Boolean(preset.locked);
+    setOperatorLocked(locked);
+    try {
+      localStorage.setItem('deliscan_operator_locked_v1', locked ? '1' : '0');
+    } catch {
+      // ignore
+    }
+    setFilename(makeDefaultFilename(preset.categories[0].name, preset.filenamePattern, 1));
+    try {
+      window.history.replaceState({}, '', window.location.pathname);
+    } catch {
+      // ignore
+    }
+    showToast(
+      preset.lang === 'bm'
+        ? `Setup kongsi berjaya dimuatkan${preset.sharedBy ? ` daripada ${preset.sharedBy}` : ''} (${preset.categories.length} category)!`
+        : `Loaded shared workspace setup${preset.sharedBy ? ` from ${preset.sharedBy}` : ''} (${preset.categories.length} categories)!`,
+      'ok'
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Load persisted folder handle & recover unsaved scans on startup (blackout/crash protection)
@@ -1273,6 +1319,7 @@ export default function App() {
         showGuide ||
         showSettings ||
         showHistory ||
+        showShare ||
         cropPageId ||
         editPageId ||
         mathConfirm ||
@@ -1315,6 +1362,7 @@ export default function App() {
     showGuide,
     showHistory,
     showSettings,
+    showShare,
     showToast,
     triggerMode,
   ]);
@@ -1328,6 +1376,65 @@ export default function App() {
       showToast('Folder picker requires Chrome or Edge. PDFs will download directly instead.', 'info');
     }
   };
+
+  const handleBuildCurrentPdfBlob = useCallback(async (): Promise<Blob | null> => {
+    if (pages.length === 0) return null;
+    try {
+      const { pdfBytes } = await buildSearchablePdf(pages, filename);
+      const copy = new Uint8Array(pdfBytes.byteLength);
+      copy.set(pdfBytes);
+      return new Blob([copy.buffer], { type: 'application/pdf' });
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to build PDF for sharing.', 'err');
+      return null;
+    }
+  }, [filename, pages, showToast]);
+
+  const handleShareSavedDoc = useCallback(
+    async (doc: SavedDocument) => {
+      try {
+        const res = await fetch(doc.pdfBlobUrl);
+        const blob = await res.blob();
+        const outcome = await sharePdfBlobOutside(
+          blob,
+          doc.filename,
+          doc.filename,
+          `${doc.categoryName} · ${doc.filename} (${doc.pageCount} pg)`
+        );
+        showToast(
+          outcome === 'shared'
+            ? lang === 'bm'
+              ? 'Share sheet dibuka!'
+              : 'Share dialog opened!'
+            : lang === 'bm'
+              ? `PDF "${doc.filename}" dah download untuk dikongsi!`
+              : `Downloaded "${doc.filename}" for sharing!`,
+          'ok'
+        );
+      } catch {
+        showToast(
+          lang === 'bm' ? 'Gagal kongsi PDF ini.' : 'Could not share this PDF.',
+          'err'
+        );
+      }
+    },
+    [lang, showToast]
+  );
+
+  const handleUnlockOperator = useCallback(() => {
+    setOperatorLocked(false);
+    try {
+      localStorage.setItem('deliscan_operator_locked_v1', '0');
+    } catch {
+      // ignore
+    }
+    showToast(
+      lang === 'bm'
+        ? 'Staff Mode dibuka — semua Category boleh diedit semula.'
+        : 'Staff Mode unlocked — full Category controls restored.',
+      'info'
+    );
+  }, [lang, showToast]);
 
   const finishCleanExit = useCallback(async () => {
     isCleanExitingRef.current = true;
@@ -1391,9 +1498,12 @@ export default function App() {
         onChangeLang={setLang}
         canInstallPwa={Boolean(deferredInstall)}
         historyCount={history.length}
+        operatorLocked={operatorLocked}
         onOpenGuide={() => setShowGuide(true)}
         onStartTour={() => setShowTour(true)}
         onInstallPwa={handleInstallPwa}
+        onOpenShare={() => setShowShare(true)}
+        onUnlockOperator={handleUnlockOperator}
         onOpenHistory={() => setShowHistory(true)}
         onOpenSettings={() => setShowSettings(true)}
         onRequestExit={handleRequestExit}
@@ -1436,6 +1546,7 @@ export default function App() {
           filter={filter}
           compression={compression}
           categories={categories}
+          categoriesLocked={operatorLocked}
           activeCategoryId={activeCategory.id}
           activeCategoryName={activeCategory.name}
           activeCategoryColor={activeCategory.color}
@@ -1726,10 +1837,28 @@ export default function App() {
         open={showHistory}
         items={history}
         onClose={() => setShowHistory(false)}
+        onShareDoc={handleShareSavedDoc}
         onCopyText={(txt) => {
           navigator.clipboard?.writeText(txt).catch(() => {});
           showToast('Copied OCR text to clipboard.', 'ok');
         }}
+      />
+
+      <ShareModal
+        lang={lang}
+        open={showShare}
+        categories={categories}
+        activeCategory={activeCategory}
+        filter={filter}
+        compression={compression}
+        settings={settings}
+        pages={pages}
+        filename={filename}
+        history={history}
+        onClose={() => setShowShare(false)}
+        onBuildCurrentPdfBlob={handleBuildCurrentPdfBlob}
+        onShareSavedDoc={handleShareSavedDoc}
+        onToast={showToast}
       />
 
       {/* Reusable Easy Math Confirmation Modal (Category Delete, Clear Batch, Delete Selected) */}

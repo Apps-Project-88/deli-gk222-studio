@@ -89,6 +89,7 @@ interface ScannerStageProps {
   filter: FilterMode;
   compression: CompressionProfileId;
   categories: Category[];
+  categoriesLocked?: boolean;
   activeCategoryId: string;
   activeCategoryName: string;
   activeCategoryColor: string;
@@ -170,6 +171,7 @@ export function ScannerStage({
   filter,
   compression,
   categories,
+  categoriesLocked = false,
   activeCategoryId,
   activeCategoryName,
   activeCategoryColor,
@@ -336,7 +338,7 @@ export function ScannerStage({
                   style={{ backgroundColor: cat.color }}
                 />
                 <span className="max-w-[130px] truncate">{cat.name}</span>
-                {categories.length > 1 && (
+                {!categoriesLocked && categories.length > 1 && (
                   <span
                     role="button"
                     tabIndex={0}
@@ -365,7 +367,8 @@ export function ScannerStage({
             );
           })}
 
-          {addingCat ? (
+          {!categoriesLocked &&
+            (addingCat ? (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -419,7 +422,7 @@ export function ScannerStage({
               <Plus className="w-3 h-3" />
               <span>{t.addBtn}</span>
             </button>
-          )}
+          ))}
         </div>
 
         {/* Row 3: Select Save Folder + PDF Filename input + AI Smart Name button */}

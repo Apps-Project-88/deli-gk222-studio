@@ -1,4 +1,4 @@
-import { X, Download, Archive, FileText, FolderCheck, Copy } from 'lucide-react';
+import { X, Download, Archive, FileText, FolderCheck, Copy, Share2 } from 'lucide-react';
 import type { SavedDocument } from '../types';
 import { exportHistoryAsZip, triggerDownload } from '../lib/storage';
 import { getStrings, type Lang } from '../lib/i18n';
@@ -9,9 +9,10 @@ interface HistoryModalProps {
   items: SavedDocument[];
   onClose: () => void;
   onCopyText: (text: string) => void;
+  onShareDoc?: (doc: SavedDocument) => void;
 }
 
-export function HistoryModal({ lang, open, items, onClose, onCopyText }: HistoryModalProps) {
+export function HistoryModal({ lang, open, items, onClose, onCopyText, onShareDoc }: HistoryModalProps) {
   if (!open) return null;
   const t = getStrings(lang);
 
@@ -98,6 +99,16 @@ export function HistoryModal({ lang, open, items, onClose, onCopyText }: History
                     >
                       <Copy className="w-3.5 h-3.5" />
                       <span>{t.copyOcrBtn}</span>
+                    </button>
+                  )}
+                  {onShareDoc && (
+                    <button
+                      onClick={() => onShareDoc(doc)}
+                      title="Share PDF"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[12px] font-medium text-[#1D4ED8] hover:bg-[#DBEAFE] flex items-center gap-1 cursor-pointer"
+                    >
+                      <Share2 className="w-3.5 h-3.5" />
+                      <span>Share</span>
                     </button>
                   )}
                   <button

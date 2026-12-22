@@ -5,6 +5,8 @@ import {
   History,
   Settings,
   LogOut,
+  Share2,
+  Lock,
 } from 'lucide-react';
 import { getStrings, type Lang } from '../lib/i18n';
 import { Tip } from './Tip';
@@ -14,9 +16,12 @@ interface HeaderProps {
   onChangeLang: (lang: Lang) => void;
   canInstallPwa: boolean;
   historyCount: number;
+  operatorLocked: boolean;
   onOpenGuide: () => void;
   onStartTour: () => void;
   onInstallPwa: () => void;
+  onOpenShare: () => void;
+  onUnlockOperator: () => void;
   onOpenHistory: () => void;
   onOpenSettings: () => void;
   onRequestExit: () => void;
@@ -27,9 +32,12 @@ export function Header({
   onChangeLang,
   canInstallPwa,
   historyCount,
+  operatorLocked,
   onOpenGuide,
   onStartTour,
   onInstallPwa,
+  onOpenShare,
+  onUnlockOperator,
   onOpenHistory,
   onOpenSettings,
   onRequestExit,
@@ -52,6 +60,20 @@ export function Header({
             <span className="text-[10px] font-mono-num font-semibold px-1.5 py-0.5 rounded bg-[#F2F3F4] text-[#4B5563] border border-[#E4E6E8]">
               GK222
             </span>
+            {operatorLocked && (
+              <button
+                onClick={onUnlockOperator}
+                title={
+                  lang === 'bm'
+                    ? 'Staff Mode aktif (Category dikunci). Klik untuk buka kunci.'
+                    : 'Staff/Intern Mode active (Categories locked). Click to unlock.'
+                }
+                className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A] hover:bg-[#FDE68A] flex items-center gap-1 cursor-pointer"
+              >
+                <Lock className="w-2.5 h-2.5" />
+                <span>Staff Mode</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -111,6 +133,23 @@ export function Header({
             <span className="hidden xl:inline">{t.installApp}</span>
           </button>
         )}
+
+        <Tip
+          text={
+            lang === 'bm'
+              ? 'Share access kepada staff/intern atau kongsi dokumen PDF keluar'
+              : 'Share access link with staff/interns or share PDF documents outside'
+          }
+          placement="bottom"
+        >
+          <button
+            onClick={onOpenShare}
+            className="h-8 px-2.5 rounded-lg text-[12px] font-medium flex items-center gap-1.5 bg-[#EFF6FF] border border-[#BFDBFE] text-[#1D4ED8] hover:bg-[#DBEAFE] transition-colors cursor-pointer"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Share</span>
+          </button>
+        </Tip>
 
         <Tip text={t.tips.history} placement="bottom">
           <button
