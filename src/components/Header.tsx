@@ -1,5 +1,4 @@
 import {
-  Camera,
   FolderOpen,
   PlayCircle,
   HelpCircle,
@@ -14,10 +13,6 @@ import { Tip } from './Tip';
 interface HeaderProps {
   lang: Lang;
   onChangeLang: (lang: Lang) => void;
-  cameraLabel: string;
-  cameraRes: string;
-  isDemoMode: boolean;
-  isCameraActive: boolean;
   saveFolderName: string | null;
   canInstallPwa: boolean;
   historyCount: number;
@@ -32,10 +27,6 @@ interface HeaderProps {
 export function Header({
   lang,
   onChangeLang,
-  cameraLabel,
-  cameraRes,
-  isDemoMode,
-  isCameraActive,
   saveFolderName,
   canInstallPwa,
   historyCount,
@@ -70,32 +61,6 @@ export function Header({
               {t.subtitle}
             </div>
           </div>
-        </div>
-
-        <div className="h-5 w-px bg-[#E4E6E8] hidden md:block" />
-
-        {/* Live Hardware Pill */}
-        <div
-          className={`hidden md:flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] border ${
-            isCameraActive
-              ? 'bg-[#F0F9F4] border-[#C6E8D5] text-[#1E6B45]'
-              : 'bg-[#F7F7F5] border-[#E4E6E8] text-[#6B7280]'
-          }`}
-        >
-          <span
-            className={`w-2 h-2 rounded-full ${
-              isCameraActive ? 'bg-[#2F855A] animate-pulse' : 'bg-[#9CA3AF]'
-            }`}
-          />
-          <Camera className="w-3.5 h-3.5 shrink-0" />
-          <span className="font-medium truncate max-w-[160px]">
-            {isDemoMode ? t.demoMat : cameraLabel || t.noCamera}
-          </span>
-          {cameraRes && (
-            <span className="font-mono-num text-[10px] opacity-80 border-l border-current/20 pl-1.5">
-              {cameraRes}
-            </span>
-          )}
         </div>
       </div>
 

@@ -175,8 +175,6 @@ export default function App() {
 
   const [cameras, setCameras] = useState<CameraInfo[]>([]);
   const [selectedCameraId, setSelectedCameraId] = useState<string>('');
-  const [cameraLabel, setCameraLabel] = useState<string>('');
-  const [cameraRes, setCameraRes] = useState<string>('');
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isDemoMode, setIsDemoMode] = useState(false);
@@ -243,6 +241,13 @@ export default function App() {
   const [showGuide, setShowGuide] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [pendingDeleteCat, setPendingDeleteCat] = useState<{
+    cat: Category;
+    a: number;
+    b: number;
+    answer: string;
+    wrong: boolean;
+  } | null>(null);
   const [showTour, setShowTour] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('notour') === '1') return false;
@@ -365,8 +370,6 @@ export default function App() {
       setLightCaps(EMPTY_LIGHT_CAPS);
       setIsCameraActive(true);
       setCameraError(null);
-      setCameraLabel('Demo Scanner Mat');
-      setCameraRes('1600×1200');
     },
     []
   );
@@ -385,7 +388,7 @@ export default function App() {
         // First enumerate; if labels are empty, request default stream to unlock labels
         let found = await listCameras();
         const targetId = preferredId || found[0]?.deviceId || undefined;
-        const { stream, width, height, deviceLabel } = await startCameraStream(
+        const { stream } = await startCameraStream(
           targetId,
           settings.cameraResolution
         );
@@ -400,8 +403,6 @@ export default function App() {
         const activeTrack = stream.getVideoTracks()[0];
         const activeId = activeTrack?.getSettings().deviceId || targetId || '';
         setSelectedCameraId(activeId);
-        setCameraLabel(deviceLabel);
-        setCameraRes(`${width}×${height}`);
         const caps = probeTrackLightCapabilities(stream);
         setLightCaps(caps);
         if (caps.hasHardwareControls) {
@@ -855,23 +856,58 @@ export default function App() {
         return;
       }
       const target = categories.find((c) => c.id === id);
-      const next = categories.filter((c) => c.id !== id);
-      setCategories(next);
-      if (activeCategoryId === id && next[0]) {
-        setActiveCategoryId(next[0].id);
-        if (pages.length === 0) {
-          setFilename(makeDefaultFilename(next[0].name, settings.filenamePattern, docSeq));
-        }
-      }
-      if (target) {
-        showToast(
-          lang === 'bm' ? `Buang "${target.name}"` : `Removed "${target.name}"`,
-          'info'
-        );
-      }
+      if (!target) return;
+      const a = Math.floor(Math.random() * 5) + 1;
+      const b = Math.floor(Math.random() * 4) + 1;
+      setPendingDeleteCat({ cat: target, a, b, answer: '', wrong: false });
     },
-    [activeCategoryId, categories, docSeq, lang, pages.length, settings.filenamePattern, showToast]
+    [categories, lang, showToast]
   );
+
+  const confirmDeleteCategory = useCallback(() => {
+    if (!pendingDeleteCat) return;
+    const expected = pendingDeleteCat.a + pendingDeleteCat.b;
+    const parsed = Number(pendingDeleteCat.answer.trim());
+    if (pendingDeleteCat.answer.trim() === '' || parsed !== expected) {
+      setPendingDeleteCat((prev) => (prev ? { ...prev, wrong: true } : null));
+      return;
+    }
+    const { cat } = pendingDeleteCat;
+    const next = categories.filter((c) => c.id !== cat.id);
+    if (next.length === 0) {
+      setPendingDeleteCat(null);
+      return;
+    }
+    setCategories(next);
+    if (activeCategoryId === cat.id && next[0]) {
+      setActiveCategoryId(next[0].id);
+      if (pages.length === 0) {
+        setFilename(makeDefaultFilename(next[0].name, settings.filenamePattern, docSeq));
+      }
+    }
+    setPendingDeleteCat(null);
+    showToast(
+      lang === 'bm' ? `Buang "${cat.name}"` : `Removed "${cat.name}"`,
+      'info'
+    );
+  }, [activeCategoryId, categories, docSeq, lang, pages.length, pendingDeleteCat, settings.filenamePattern, showToast]);
+
+  const handleRestoreDefaultCategories = useCallback(() => {
+    setCategories((prev) => {
+      const existingIds = new Set(prev.map((c) => c.id));
+      const customOnes = prev.filter((c) => !DEFAULT_CATEGORIES.some((d) => d.id === c.id));
+      const keptDefaults = DEFAULT_CATEGORIES.filter((d) => existingIds.has(d.id)).map(
+        (d) => prev.find((c) => c.id === d.id) || d
+      );
+      return [...DEFAULT_CATEGORIES.map((d) => keptDefaults.find((k) => k.id === d.id) || d), ...customOnes];
+    });
+    showToast(
+      lang === 'bm'
+        ? 'Default Document Types dah restore!'
+        : 'Default Document Types restored!',
+      'ok'
+    );
+  }, [lang, showToast]);
 
   // Move single scanned page thumbnail to another category (saves it cleanly as its own PDF in target category)
   const handleMovePageToCategory = useCallback(
@@ -988,7 +1024,7 @@ export default function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (showGuide || showSettings || showHistory || cropPageId || editPageId) return;
+      if (showGuide || showSettings || showHistory || cropPageId || editPageId || pendingDeleteCat) return;
 
       if (e.code === 'Space') {
         e.preventDefault();
@@ -1017,6 +1053,7 @@ export default function App() {
     editPageId,
     handleSelectCategory,
     pages.length,
+    pendingDeleteCat,
     saveCurrentBatch,
     showGuide,
     showHistory,
@@ -1053,10 +1090,6 @@ export default function App() {
       <Header
         lang={lang}
         onChangeLang={setLang}
-        cameraLabel={cameraLabel}
-        cameraRes={cameraRes}
-        isDemoMode={isDemoMode}
-        isCameraActive={isCameraActive}
         saveFolderName={saveDir?.name || null}
         canInstallPwa={Boolean(deferredInstall)}
         historyCount={history.length}
@@ -1372,6 +1405,7 @@ export default function App() {
         onUpdateSettings={(patch) => setSettings((prev) => ({ ...prev, ...patch }))}
         onAddCategory={(name, color) => handleAddCategory(name, color)}
         onDeleteCategory={handleDeleteCategory}
+        onRestoreDefaultCategories={handleRestoreDefaultCategories}
         onRenameCategory={(id, name) => {
           setCategories((prev) => prev.map((c) => (c.id === id ? { ...c, name } : c)));
         }}
@@ -1387,6 +1421,95 @@ export default function App() {
           showToast('Copied OCR text to clipboard.', 'ok');
         }}
       />
+
+      {/* Easy Math Confirmation Modal for Deleting a Document Type */}
+      {pendingDeleteCat && (
+        <div
+          onClick={() => setPendingDeleteCat(null)}
+          className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              confirmDeleteCategory();
+            }}
+            className="bg-white rounded-2xl border border-[#E4E6E8] shadow-2xl w-full max-w-sm p-5 space-y-4 text-[#14171A]"
+          >
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span
+                  className="w-3 h-3 rounded-full shrink-0"
+                  style={{ backgroundColor: pendingDeleteCat.cat.color }}
+                />
+                <h3 className="font-semibold text-[15px]">
+                  {lang === 'bm'
+                    ? `Confirm nak delete "${pendingDeleteCat.cat.name}"?`
+                    : `Delete "${pendingDeleteCat.cat.name}"?`}
+                </h3>
+              </div>
+              <p className="text-[12px] text-[#6B7280]">
+                {lang === 'bm'
+                  ? 'Untuk elak ter-delete, jawab soalan senang ni dulu:'
+                  : 'To prevent accidental deletion, solve this quick question:'}
+              </p>
+            </div>
+
+            <div className="flex items-center justify-center gap-3 py-3 px-4 rounded-xl bg-[#F7F7F5] border border-[#E4E6E8]">
+              <span className="text-[20px] font-bold font-mono-num text-[#14171A]">
+                {pendingDeleteCat.a} + {pendingDeleteCat.b} =
+              </span>
+              <input
+                autoFocus
+                type="number"
+                inputMode="numeric"
+                value={pendingDeleteCat.answer}
+                onChange={(e) =>
+                  setPendingDeleteCat((prev) =>
+                    prev ? { ...prev, answer: e.target.value, wrong: false } : null
+                  )
+                }
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setPendingDeleteCat(null);
+                }}
+                placeholder="?"
+                className={`w-20 h-10 text-center text-[18px] font-bold font-mono-num rounded-lg border bg-white focus:outline-none ${
+                  pendingDeleteCat.wrong
+                    ? 'border-[#D93829] ring-2 ring-[#D93829]/20'
+                    : 'border-[#D8DCE0] focus:border-[#D93829]'
+                }`}
+              />
+            </div>
+
+            {pendingDeleteCat.wrong && (
+              <p className="text-center text-[11.5px] font-medium text-[#D93829]">
+                {lang === 'bm' ? 'Jawapan salah, cuba lagi.' : 'Wrong answer, try again.'}
+              </p>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteCat(null)}
+                className="h-9 px-3.5 rounded-xl border border-[#E4E6E8] bg-white text-[12.5px] font-medium text-[#4B5563] hover:text-[#14171A] cursor-pointer"
+              >
+                {lang === 'bm' ? 'Cancel' : 'Cancel'}
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  pendingDeleteCat.answer.trim() === '' ||
+                  Number(pendingDeleteCat.answer.trim()) !==
+                    pendingDeleteCat.a + pendingDeleteCat.b
+                }
+                className="h-9 px-4 rounded-xl bg-[#D93829] hover:bg-[#B82C20] text-white text-[12.5px] font-semibold disabled:opacity-40 cursor-pointer transition-colors"
+              >
+                {lang === 'bm' ? 'Confirm Delete' : 'Confirm Delete'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Non-blocking Floating Status Toast */}
       {toast && (

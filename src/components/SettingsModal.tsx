@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Plus, Trash2, Sparkles, KeyRound, Sliders, Volume2 } from 'lucide-react';
+import { X, Plus, Trash2, Sparkles, KeyRound, Sliders, Volume2, RotateCcw } from 'lucide-react';
 import type { AppSettings, Category } from '../types';
 import { getStrings, type Lang } from '../lib/i18n';
 import { playStudioSoundById, STUDIO_SOUNDS } from '../lib/sounds';
@@ -14,6 +14,7 @@ interface SettingsModalProps {
   onAddCategory: (name: string, color?: string) => void;
   onDeleteCategory: (id: string) => void;
   onRenameCategory: (id: string, name: string) => void;
+  onRestoreDefaultCategories?: () => void;
 }
 
 const PALETTE = ['#D93829', '#2563EB', '#2F855A', '#D97706', '#7C3AED', '#0891B2', '#4B5563', '#DB2777'];
@@ -28,6 +29,7 @@ export function SettingsModal({
   onAddCategory,
   onDeleteCategory,
   onRenameCategory,
+  onRestoreDefaultCategories,
 }: SettingsModalProps) {
   const [newCat, setNewCat] = useState('');
   const [newColor, setNewColor] = useState(PALETTE[0]);
@@ -62,7 +64,18 @@ export function SettingsModal({
         <div className="flex-1 overflow-y-auto p-6 space-y-6 text-[12.5px]">
           {/* Categories Manager */}
           <section className="space-y-2.5">
-            <h3 className="font-semibold text-[#14171A]">{t.categoriesHeading}</h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-semibold text-[#14171A]">{t.categoriesHeading}</h3>
+              {onRestoreDefaultCategories && (
+                <button
+                  onClick={onRestoreDefaultCategories}
+                  className="text-[11px] font-medium text-[#4B5563] hover:text-[#D93829] flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>{lang === 'bm' ? 'Restore Default' : 'Restore Defaults'}</span>
+                </button>
+              )}
+            </div>
             <p className="text-[11.5px] text-[#6B7280]">{t.categoriesDesc}</p>
             <div className="space-y-1.5">
               {categories.map((cat) => (
