@@ -391,7 +391,7 @@ const EN: Strings = {
   presetWarm: 'Warm Lamp',
   presetCustom: 'Custom',
 
-  activeCategoryFolder: 'Active Category Folder',
+  activeCategoryFolder: 'Document Type',
   pageQueued: (n) => `${n} ${n === 1 ? 'page' : 'pages'} queued`,
   latestFirstHint: 'Latest on top · PDF saves #1→#N',
   newBadge: 'NEW',
@@ -408,7 +408,7 @@ const EN: Strings = {
   finishSavePdf: 'Finish & Save PDF (Enter)',
 
   saveBatchSwitchCat: 'Save Batch & Switch Category',
-  documentCategory: 'Document Category',
+  documentCategory: 'Document Type',
   keys19: 'Keys 1–9',
   addNewCatPlaceholder: 'New category name...',
   addBtn: 'Add',
@@ -698,7 +698,7 @@ const BM: Strings = {
   presetWarm: 'Lampu Kuning',
   presetCustom: 'Custom',
 
-  activeCategoryFolder: 'Active Category Folder',
+  activeCategoryFolder: 'Document Type',
   pageQueued: (n) => `${n} page dalam queue`,
   pdfFilename: 'Nama File PDF',
   aiAnalyzing: 'Tengah analyze...',
@@ -715,7 +715,7 @@ const BM: Strings = {
   finishSavePdf: 'Confirm & Save PDF (Enter)',
 
   saveBatchSwitchCat: 'Save Batch & Tukar Category',
-  documentCategory: 'Category Dokumen',
+  documentCategory: 'Document Type',
   keys19: 'Key 1–9',
   addNewCatPlaceholder: 'Nama category baru...',
   addBtn: 'Tambah',

@@ -24,6 +24,8 @@ import {
   Download,
   AlignVerticalJustifyCenter,
   Loader2,
+  Plus,
+  X,
 } from 'lucide-react';
 import type {
   CameraInfo,
@@ -89,10 +91,11 @@ interface ScannerStageProps {
   filename: string;
   aiBusy: boolean;
   pageCount: number;
-  totalKb: number;
   shutterFlash: boolean;
   isCapturing: boolean;
   onSelectCategory: (id: string) => void;
+  onAddCategory: (name: string) => void;
+  onDeleteCategory: (id: string) => void;
   onChangeFilename: (val: string) => void;
   onTriggerAiName: () => void;
   onSelectCamera: (id: string) => void;
@@ -165,10 +168,11 @@ export function ScannerStage({
   filename,
   aiBusy,
   pageCount,
-  totalKb,
   shutterFlash,
   isCapturing,
   onSelectCategory,
+  onAddCategory,
+  onDeleteCategory,
   onChangeFilename,
   onTriggerAiName,
   onSelectCamera,
@@ -204,6 +208,8 @@ export function ScannerStage({
   const [showCameraPopover, setShowCameraPopover] = useState(false);
   const [showLightPopover, setShowLightPopover] = useState(false);
   const [showSoundPopover, setShowSoundPopover] = useState(false);
+  const [addingCat, setAddingCat] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
 
   const softwareFilter = buildSoftwareCssFilter(lighting, lightCaps);
   const isCustomLight =
@@ -232,46 +238,114 @@ export function ScannerStage({
 
   return (
     <div className="flex-1 min-w-0 flex flex-col bg-[#F7F7F5] p-3 gap-2.5 overflow-hidden">
-      {/* Top Bar: Active Category Folder + PDF Filename (Left) & Estimated PDF Size (Right) */}
+      {/* Top Bar: Document Type Chips (+ Add / × Remove) + PDF Filename */}
       <div className="bg-white rounded-2xl border border-[#E4E6E8] px-3 py-2 shadow-2xs space-y-1.5 select-none">
-        {/* Row 1: Category chips (left) + Estimated PDF size (right) */}
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] mr-0.5 shrink-0">
-              {t.activeCategoryFolder}
-            </span>
-            {categories.map((cat) => {
-              const active = cat.id === activeCategoryId;
-              return (
-                <button
-                  key={cat.id}
-                  onClick={() => onSelectCategory(cat.id)}
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium flex items-center gap-1.5 border transition-all cursor-pointer ${
-                    active
-                      ? 'bg-[#14171A] text-white border-[#14171A] shadow-2xs'
-                      : 'bg-white text-[#4B5563] border-[#E4E6E8] hover:border-[#9CA3AF]'
-                  }`}
-                >
+        {/* Row 1: Document Type chips with inline add/remove */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] mr-0.5 shrink-0">
+            {t.activeCategoryFolder}
+          </span>
+          {categories.map((cat) => {
+            const active = cat.id === activeCategoryId;
+            return (
+              <button
+                key={cat.id}
+                onClick={() => onSelectCategory(cat.id)}
+                className={`group/chip pl-2.5 pr-1.5 py-0.5 rounded-full text-[11px] font-medium flex items-center gap-1.5 border transition-all cursor-pointer ${
+                  active
+                    ? 'bg-[#14171A] text-white border-[#14171A] shadow-2xs'
+                    : 'bg-white text-[#4B5563] border-[#E4E6E8] hover:border-[#9CA3AF]'
+                }`}
+              >
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ backgroundColor: cat.color }}
+                />
+                <span className="max-w-[130px] truncate">{cat.name}</span>
+                {categories.length > 1 && (
                   <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: cat.color }}
-                  />
-                  <span className="max-w-[130px] truncate">{cat.name}</span>
-                </button>
-              );
-            })}
-          </div>
+                    role="button"
+                    tabIndex={0}
+                    title={lang === 'bm' ? `Buang "${cat.name}"` : `Remove "${cat.name}"`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeleteCategory(cat.id);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        onDeleteCategory(cat.id);
+                      }
+                    }}
+                    className={`w-3.5 h-3.5 rounded-full flex items-center justify-center opacity-50 hover:opacity-100 transition-opacity ${
+                      active
+                        ? 'hover:bg-white/20 hover:text-[#FCA5A5]'
+                        : 'hover:bg-[#FEE8E6] hover:text-[#D93829]'
+                    }`}
+                  >
+                    <X className="w-2.5 h-2.5" />
+                  </span>
+                )}
+              </button>
+            );
+          })}
 
-          {/* Estimated PDF Size Pill (Top-Right) */}
-          <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#F7F7F5] border border-[#E4E6E8] text-[11px] shrink-0">
-            <span className="text-[#6B7280]">{t.estPdfSize}</span>
-            <span className="font-mono-num font-semibold text-[#14171A]">
-              {pageCount} {pageCount === 1 ? 'page' : 'pages'} ·{' '}
-              <span className="text-[#1E6B45]">
-                {totalKb >= 1024 ? `${(totalKb / 1024).toFixed(2)} MB` : `~${totalKb} KB`}
-              </span>
-            </span>
-          </div>
+          {addingCat ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const trimmed = newCatName.trim();
+                if (trimmed) {
+                  onAddCategory(trimmed);
+                  setNewCatName('');
+                  setAddingCat(false);
+                }
+              }}
+              className="flex items-center gap-1"
+            >
+              <input
+                autoFocus
+                type="text"
+                value={newCatName}
+                onChange={(e) => setNewCatName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setAddingCat(false);
+                    setNewCatName('');
+                  }
+                }}
+                placeholder={t.addNewCatPlaceholder}
+                className="w-32 px-2 py-0.5 rounded-full border border-[#D93829] bg-white text-[11px] text-[#14171A] focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="px-2 py-0.5 rounded-full bg-[#D93829] text-white text-[10.5px] font-semibold hover:bg-[#B82C20] cursor-pointer"
+              >
+                {t.addBtn}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAddingCat(false);
+                  setNewCatName('');
+                }}
+                title={t.cancel}
+                className="w-5 h-5 rounded-full bg-[#F2F3F4] text-[#4B5563] hover:text-[#14171A] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </form>
+          ) : (
+            <button
+              onClick={() => setAddingCat(true)}
+              title={t.addNewCategory}
+              className="px-2 py-0.5 rounded-full text-[11px] font-medium border border-dashed border-[#CBD5E1] text-[#4B5563] hover:border-[#D93829] hover:text-[#D93829] flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <Plus className="w-3 h-3" />
+              <span>{t.addBtn}</span>
+            </button>
+          )}
         </div>
 
         {/* Row 2: PDF Filename input + AI Smart Name button */}
@@ -416,114 +490,61 @@ export function ScannerStage({
           <div className="absolute inset-0 bg-white pointer-events-none animate-shutter" />
         )}
 
-        {/* Top-Left HUD: Active Category Pill + Right-Click Hint */}
+        {/* Top HUD Bar: Active Category Pill (Left) + Camera & Light Function Bar (Top-Right) */}
         <div
           onClick={(e) => e.stopPropagation()}
-          className="absolute top-3 left-3 flex flex-wrap items-center gap-2 z-10"
+          className="absolute top-3 inset-x-3 z-20 flex flex-wrap items-start justify-between gap-2 pointer-events-none"
         >
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onCanvasContextMenu(e);
-            }}
-            title="Right-click anywhere on camera (or click here) to switch or add Category"
-            className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/70 hover:bg-black/85 backdrop-blur-md text-white text-[12px] font-medium border border-white/15 transition-colors cursor-pointer"
-          >
-            <span
-              className="w-2.5 h-2.5 rounded-full shrink-0"
-              style={{ backgroundColor: activeCategoryColor }}
-            />
-            <span>{activeCategoryName}</span>
-            <span className="text-[10px] text-white/60 border-l border-white/20 pl-2">
-              {t.rightClickToSwitch}
-            </span>
-          </button>
+          {/* Top-Left HUD: Active Document Type Pill + Demo Doc Switcher */}
+          <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onCanvasContextMenu(e);
+              }}
+              title="Right-click anywhere on camera (or click here) to switch or add Document Type"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/70 hover:bg-black/85 backdrop-blur-md text-white text-[12px] font-medium border border-white/15 transition-colors cursor-pointer"
+            >
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                style={{ backgroundColor: activeCategoryColor }}
+              />
+              <span>{activeCategoryName}</span>
+              <span className="text-[10px] text-white/60 border-l border-white/20 pl-2">
+                {t.rightClickToSwitch}
+              </span>
+            </button>
 
-          {isDemoMode && (
-            <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-[#14171A]/85 backdrop-blur-md border border-white/15 text-[11px] text-white">
-              <span className="text-[#F59E0B] font-semibold px-1">DEMO:</span>
-              {(
-                [
-                  ['invoice', t.demoInvoice],
-                  ['receipt', t.demoReceipt],
-                  ['multi-receipt', t.demo2Receipts],
-                  ['book', t.demoBook],
-                  ['id-card', t.demoId],
-                ] as Array<[DemoDocKind, string]>
-              ).map(([k, lbl]) => (
-                <button
-                  key={k}
-                  onClick={() => onChangeDemoDoc(k)}
-                  className={`px-2 py-0.5 rounded-full transition-colors cursor-pointer ${
-                    demoDoc === k ? 'bg-[#D93829] text-white font-semibold' : 'text-white/75 hover:text-white'
-                  }`}
-                >
-                  {lbl}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Top-Right HUD: Continuous Auto-Detect / Timer Status Badge */}
-        {isCameraActive && isContinuousRunning && (
-          <div className="absolute top-3 right-3 z-10 flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-white text-[12px]">
-            {triggerMode === 'auto' ? (
-              <>
-                <span
-                  className={`w-2.5 h-2.5 rounded-full ${
-                    motionState === 'settling'
-                      ? 'bg-[#F59E0B] animate-ping'
-                      : motionState === 'moving'
-                        ? 'bg-[#60A5FA]'
-                        : 'bg-[#48BB78]'
-                  }`}
-                />
-                <span className="font-medium">
-                  {motionState === 'settling'
-                    ? `${t.holdStill} ${Math.round(motionProgress * 100)}%`
-                    : motionState === 'moving'
-                      ? t.pageTurning
-                      : t.autoScanArmed}
-                </span>
-              </>
-            ) : (
-              <>
-                <Timer className="w-3.5 h-3.5 text-[#F59E0B]" />
-                <span className="font-mono-num font-semibold">
-                  {t.nextSnapIn} {timerCountdown ?? timerIntervalSec}s
-                </span>
-              </>
+            {isDemoMode && (
+              <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-[#14171A]/85 backdrop-blur-md border border-white/15 text-[11px] text-white">
+                <span className="text-[#F59E0B] font-semibold px-1">DEMO:</span>
+                {(
+                  [
+                    ['invoice', t.demoInvoice],
+                    ['receipt', t.demoReceipt],
+                    ['multi-receipt', t.demo2Receipts],
+                    ['book', t.demoBook],
+                    ['id-card', t.demoId],
+                  ] as Array<[DemoDocKind, string]>
+                ).map(([k, lbl]) => (
+                  <button
+                    key={k}
+                    onClick={() => onChangeDemoDoc(k)}
+                    className={`px-2 py-0.5 rounded-full transition-colors cursor-pointer ${
+                      demoDoc === k ? 'bg-[#D93829] text-white font-semibold' : 'text-white/75 hover:text-white'
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
             )}
           </div>
-        )}
 
-        {/* ID Card Step 2 Banner */}
-        {idFrontPending && (
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[#1D4ED8] text-white shadow-xl border border-white/20 text-[12.5px]"
-          >
-            <CreditCard className="w-4 h-4 shrink-0" />
-            <span>
-              <strong>{t.idFrontCaptured}</strong> {t.idFlipPrompt}
-            </span>
-            <button
-              onClick={onCancelIdPending}
-              className="px-2 py-0.5 rounded bg-white/20 hover:bg-white/30 text-[11px] cursor-pointer"
-            >
-              {t.cancel}
-            </button>
-          </div>
-        )}
-
-        {/* Camera & Light Controls Popover Bar (Bottom-Right of Viewfinder) */}
-        <div
-          onClick={(e) => e.stopPropagation()}
-          className="absolute bottom-3 right-3 z-20 flex flex-wrap items-center justify-end gap-1.5"
-        >
+          {/* Top-Right HUD: Camera & Light Controls Bar (popovers & tooltips open downward) */}
+          <div className="pointer-events-auto relative flex flex-wrap items-center justify-end gap-1.5">
           {/* Quick Hardware LED ON / OFF Toggle */}
-          <Tip text={t.tips.ledToggle}>
+          <Tip text={t.tips.ledToggle} placement="bottom">
             <button
               onClick={() =>
                 onToggleHardwareLed(!lighting.hardwareLedOn, lighting.hardwareLedOn ? 0 : (lighting.hardwareLedLevel || 2))
@@ -540,7 +561,7 @@ export function ScannerStage({
           </Tip>
 
           {/* Dedicated Light & Exposure Control Button */}
-          <Tip text={t.tips.lightPanel}>
+          <Tip text={t.tips.lightPanel} placement="bottom">
             <button
               data-tour="light-control"
               onClick={() => {
@@ -561,7 +582,7 @@ export function ScannerStage({
             </button>
           </Tip>
 
-          <Tip text={t.tips.rotateBtn}>
+          <Tip text={t.tips.rotateBtn} placement="bottom">
             <button
               onClick={onRotate}
               className="h-8 px-2.5 rounded-lg bg-black/65 hover:bg-black/85 text-white/90 border border-white/15 backdrop-blur-md flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer"
@@ -572,7 +593,7 @@ export function ScannerStage({
             </button>
           </Tip>
 
-          <Tip text={t.tips.autoCropBtn}>
+          <Tip text={t.tips.autoCropBtn} placement="bottom">
             <button
               onClick={onToggleAutoCrop}
               className={`h-8 px-2.5 rounded-lg border backdrop-blur-md flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer ${
@@ -586,7 +607,7 @@ export function ScannerStage({
             </button>
           </Tip>
 
-          <Tip text={t.autoDeskewTip}>
+          <Tip text={t.autoDeskewTip} placement="bottom">
             <button
               onClick={onToggleAutoDeskew}
               className={`h-8 px-2.5 rounded-lg border backdrop-blur-md flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer ${
@@ -600,7 +621,7 @@ export function ScannerStage({
             </button>
           </Tip>
 
-          <Tip text={t.tips.soundBtn}>
+          <Tip text={t.tips.soundBtn} placement="bottom">
             <button
               onClick={() => {
                 setShowSoundPopover((v) => !v);
@@ -618,7 +639,7 @@ export function ScannerStage({
             </button>
           </Tip>
 
-          <Tip text={t.tips.cameraBtn}>
+          <Tip text={t.tips.cameraBtn} placement="bottom">
             <button
               onClick={() => {
                 setShowCameraPopover((v) => !v);
@@ -638,7 +659,7 @@ export function ScannerStage({
 
           {/* Floating Sound Picker Popover (22 Sounds) */}
           {showSoundPopover && (
-            <div className="absolute bottom-10 right-0 w-80 bg-white rounded-xl border border-[#D8DCE0] shadow-2xl p-3.5 text-[12px] text-[#14171A] space-y-3">
+            <div className="absolute top-10 right-0 z-30 w-80 bg-white rounded-xl border border-[#D8DCE0] shadow-2xl p-3.5 text-[12px] text-[#14171A] space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-[12.5px] flex items-center gap-1.5">
                   <Volume2 className="w-4 h-4 text-[#D93829]" />
@@ -718,7 +739,7 @@ export function ScannerStage({
 
           {/* Floating Light & Exposure Panel */}
           {showLightPopover && (
-            <div className="absolute bottom-10 right-0 w-80 bg-white rounded-xl border border-[#D8DCE0] shadow-2xl p-3.5 text-[12px] text-[#14171A] space-y-3">
+            <div className="absolute top-10 right-0 z-30 w-80 max-h-[calc(100vh-260px)] overflow-y-auto bg-white rounded-xl border border-[#D8DCE0] shadow-2xl p-3.5 text-[12px] text-[#14171A] space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <Sun className="w-4 h-4 text-[#D97706]" />
@@ -1014,7 +1035,7 @@ export function ScannerStage({
           )}
 
           {showCameraPopover && (
-            <div className="absolute bottom-10 right-0 w-72 bg-white rounded-xl border border-[#D8DCE0] shadow-2xl p-3.5 text-[12px] text-[#14171A] space-y-3">
+            <div className="absolute top-10 right-0 z-30 w-72 bg-white rounded-xl border border-[#D8DCE0] shadow-2xl p-3.5 text-[12px] text-[#14171A] space-y-3">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-[12.5px]">{t.cameraSource}</span>
                 <button
@@ -1066,6 +1087,165 @@ export function ScannerStage({
               </div>
             </div>
           )}
+          </div>
+        </div>
+
+        {/* Bottom-Left HUD: Continuous Auto-Detect / Timer Status Badge */}
+        {isCameraActive && isContinuousRunning && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute bottom-3 left-3 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-white text-[12px]"
+          >
+            {triggerMode === 'auto' ? (
+              <>
+                <span
+                  className={`w-2.5 h-2.5 rounded-full ${
+                    motionState === 'settling'
+                      ? 'bg-[#F59E0B] animate-ping'
+                      : motionState === 'moving'
+                        ? 'bg-[#60A5FA]'
+                        : 'bg-[#48BB78]'
+                  }`}
+                />
+                <span className="font-medium">
+                  {motionState === 'settling'
+                    ? `${t.holdStill} ${Math.round(motionProgress * 100)}%`
+                    : motionState === 'moving'
+                      ? t.pageTurning
+                      : t.autoScanArmed}
+                </span>
+              </>
+            ) : (
+              <>
+                <Timer className="w-3.5 h-3.5 text-[#F59E0B]" />
+                <span className="font-mono-num font-semibold">
+                  {t.nextSnapIn} {timerCountdown ?? timerIntervalSec}s
+                </span>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* ID Card Step 2 Banner */}
+        {idFrontPending && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute bottom-14 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[#1D4ED8] text-white shadow-xl border border-white/20 text-[12.5px]"
+          >
+            <CreditCard className="w-4 h-4 shrink-0" />
+            <span>
+              <strong>{t.idFrontCaptured}</strong> {t.idFlipPrompt}
+            </span>
+            <button
+              onClick={onCancelIdPending}
+              className="px-2 py-0.5 rounded bg-white/20 hover:bg-white/30 text-[11px] cursor-pointer"
+            >
+              {t.cancel}
+            </button>
+          </div>
+        )}
+
+        {/* Bottom-Right HUD: Trigger Mode (Auto-Turn / Manual / Timer) + Primary Scan Action */}
+        <div
+          data-tour="trigger-bar"
+          onClick={(e) => e.stopPropagation()}
+          className="absolute bottom-3 right-3 z-20 flex flex-wrap items-center justify-end gap-2"
+        >
+          <div className="inline-flex rounded-xl bg-black/70 backdrop-blur-md p-0.5 border border-white/15 text-[11.5px]">
+            {(
+              [
+                ['auto', t.modeAutoTurn, Zap, t.tips.autoTurn],
+                ['manual', t.modeManual, Hand, t.tips.manual],
+                ['timer', t.modeTimer, Timer, t.tips.timer],
+              ] as const
+            ).map(([m, label, Icon, tipText]) => (
+              <Tip key={m} text={tipText}>
+                <button
+                  onClick={() => onChangeTriggerMode(m)}
+                  className={`px-2.5 py-1.5 rounded-[10px] font-medium flex items-center gap-1 transition-all cursor-pointer ${
+                    triggerMode === m
+                      ? 'bg-white text-[#14171A] shadow-xs'
+                      : 'text-white/80 hover:text-white'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{label}</span>
+                </button>
+              </Tip>
+            ))}
+          </div>
+
+          {triggerMode === 'timer' && (
+            <Tip text={t.customTimerTip}>
+              <div className="h-8 inline-flex items-center rounded-lg border border-white/20 bg-black/75 backdrop-blur-md overflow-hidden text-[11.5px] font-mono-num text-white">
+                <button
+                  onClick={() => onChangeTimerSec(Math.max(1, timerIntervalSec - 1))}
+                  className="px-2 h-full hover:bg-white/15 text-white/85 font-bold cursor-pointer"
+                >
+                  −
+                </button>
+                <input
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={timerIntervalSec}
+                  onChange={(e) => {
+                    const v = parseInt(e.target.value, 10);
+                    if (!Number.isNaN(v)) onChangeTimerSec(Math.max(1, Math.min(60, v)));
+                  }}
+                  className="w-10 text-center bg-black/40 h-full font-semibold text-white focus:outline-none border-x border-white/15"
+                />
+                <span className="px-1 text-[10.5px] text-white/70 bg-black/40 h-full flex items-center">
+                  s
+                </span>
+                <button
+                  onClick={() => onChangeTimerSec(Math.min(60, timerIntervalSec + 1))}
+                  className="px-2 h-full hover:bg-white/15 text-white/85 font-bold cursor-pointer border-l border-white/15"
+                >
+                  +
+                </button>
+              </div>
+            </Tip>
+          )}
+
+          <Tip
+            text={
+              triggerMode === 'manual'
+                ? t.tips.primaryManual
+                : isContinuousRunning
+                  ? t.tips.primaryRunning
+                  : t.tips.primaryStart
+            }
+          >
+            <button
+              onClick={onPrimaryAction}
+              disabled={!isCameraActive || isCapturing}
+              className={`h-9 px-4 rounded-xl text-[12.5px] font-semibold flex items-center gap-2 transition-all shadow-lg disabled:opacity-45 cursor-pointer ${
+                triggerMode === 'manual'
+                  ? 'bg-[#D93829] hover:bg-[#B82C20] text-white'
+                  : isContinuousRunning
+                    ? 'bg-[#14171A] hover:bg-[#2A2F35] text-white border border-white/20'
+                    : 'bg-[#2F855A] hover:bg-[#256D49] text-white'
+              }`}
+            >
+              {triggerMode === 'manual' ? (
+                <>
+                  <Camera className="w-4 h-4" />
+                  <span>{idFrontPending ? t.captureIdBack : t.scanPageSpace}</span>
+                </>
+              ) : isContinuousRunning ? (
+                <>
+                  <Pause className="w-4 h-4" />
+                  <span>{t.pauseAutoScan}</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>{t.startContinuous}</span>
+                </>
+              )}
+            </button>
+          </Tip>
         </div>
 
         {/* Empty / Disconnected Camera State */}
@@ -1103,108 +1283,8 @@ export function ScannerStage({
         )}
       </div>
 
-      {/* Bottom Studio Control Dock */}
-      <div className="shrink-0 bg-white rounded-2xl border border-[#E4E6E8] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-2xs">
-        {/* Left: Trigger Mode + Primary Capture/Continuous Button */}
-        <div className="flex items-center gap-2" data-tour="trigger-bar">
-          <div className="inline-flex rounded-xl bg-[#F2F3F4] p-0.5 border border-[#E4E6E8] text-[11.5px]">
-            {(
-              [
-                ['auto', t.modeAutoTurn, Zap, t.tips.autoTurn],
-                ['manual', t.modeManual, Hand, t.tips.manual],
-                ['timer', t.modeTimer, Timer, t.tips.timer],
-              ] as const
-            ).map(([m, label, Icon, tipText]) => (
-              <Tip key={m} text={tipText}>
-                <button
-                  onClick={() => onChangeTriggerMode(m)}
-                  className={`px-2.5 py-1.5 rounded-[10px] font-medium flex items-center gap-1 transition-all cursor-pointer ${
-                    triggerMode === m
-                      ? 'bg-white text-[#14171A] shadow-2xs'
-                      : 'text-[#6B7280] hover:text-[#14171A]'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{label}</span>
-                </button>
-              </Tip>
-            ))}
-          </div>
-
-          {triggerMode === 'timer' && (
-            <Tip text={t.customTimerTip}>
-              <div className="h-8 inline-flex items-center rounded-lg border border-[#D8DCE0] bg-[#F7F7F5] overflow-hidden text-[11.5px] font-mono-num">
-                <button
-                  onClick={() => onChangeTimerSec(Math.max(1, timerIntervalSec - 1))}
-                  className="px-2 h-full hover:bg-[#E5E7EB] text-[#4B5563] font-bold cursor-pointer"
-                >
-                  −
-                </button>
-                <input
-                  type="number"
-                  min={1}
-                  max={60}
-                  value={timerIntervalSec}
-                  onChange={(e) => {
-                    const v = parseInt(e.target.value, 10);
-                    if (!Number.isNaN(v)) onChangeTimerSec(Math.max(1, Math.min(60, v)));
-                  }}
-                  className="w-10 text-center bg-white h-full font-semibold text-[#14171A] focus:outline-none border-x border-[#E4E6E8]"
-                />
-                <span className="px-1 text-[10.5px] text-[#6B7280] bg-white h-full flex items-center">
-                  s
-                </span>
-                <button
-                  onClick={() => onChangeTimerSec(Math.min(60, timerIntervalSec + 1))}
-                  className="px-2 h-full hover:bg-[#E5E7EB] text-[#4B5563] font-bold cursor-pointer border-l border-[#E4E6E8]"
-                >
-                  +
-                </button>
-              </div>
-            </Tip>
-          )}
-
-          <Tip
-            text={
-              triggerMode === 'manual'
-                ? t.tips.primaryManual
-                : isContinuousRunning
-                  ? t.tips.primaryRunning
-                  : t.tips.primaryStart
-            }
-          >
-            <button
-              onClick={onPrimaryAction}
-              disabled={!isCameraActive || isCapturing}
-              className={`h-9 px-4 rounded-xl text-[12.5px] font-semibold flex items-center gap-2 transition-all shadow-xs disabled:opacity-45 cursor-pointer ${
-                triggerMode === 'manual'
-                  ? 'bg-[#D93829] hover:bg-[#B82C20] text-white'
-                  : isContinuousRunning
-                    ? 'bg-[#14171A] hover:bg-[#2A2F35] text-white'
-                    : 'bg-[#2F855A] hover:bg-[#256D49] text-white'
-              }`}
-            >
-              {triggerMode === 'manual' ? (
-                <>
-                  <Camera className="w-4 h-4" />
-                  <span>{idFrontPending ? t.captureIdBack : t.scanPageSpace}</span>
-                </>
-              ) : isContinuousRunning ? (
-                <>
-                  <Pause className="w-4 h-4" />
-                  <span>{t.pauseAutoScan}</span>
-                </>
-              ) : (
-                <>
-                  <Play className="w-4 h-4 fill-current" />
-                  <span>{t.startContinuous}</span>
-                </>
-              )}
-            </button>
-          </Tip>
-        </div>
-
-        {/* Middle/Right: Scan Modes, Enhancement Filter, and Smart File Size Preset */}
+      {/* Slim Bottom Studio Control Dock: Scan Modes, Filter & Smart Size */}
+      <div className="shrink-0 bg-white rounded-2xl border border-[#E4E6E8] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5 shadow-2xs">
         <div className="flex flex-wrap items-center gap-2" data-tour="size-filter">
           {/* Special Scan Modes — always show icon + name */}
           <div className="inline-flex rounded-xl bg-[#F2F3F4] p-0.5 border border-[#E4E6E8] text-[11px]">

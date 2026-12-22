@@ -76,13 +76,24 @@ import { SettingsModal } from './components/SettingsModal';
 import { HistoryModal } from './components/HistoryModal';
 
 const DEFAULT_CATEGORIES: Category[] = [
-  { id: 'petty-cash', name: 'Petty Cash & Receipts', color: '#D93829' },
-  { id: 'invoices', name: 'Invoices', color: '#2563EB' },
-  { id: 'claims', name: 'Claims', color: '#D97706' },
-  { id: 'contracts', name: 'Contracts', color: '#7C3AED' },
-  { id: 'id-hr', name: 'ID & HR', color: '#2F855A' },
-  { id: 'general', name: 'General', color: '#4B5563' },
+  { id: 'utility-bills', name: 'Utility Bills', color: '#0891B2' },
+  { id: 'receipt', name: 'Receipt', color: '#D93829' },
+  { id: 'invoice', name: 'Invoice', color: '#2563EB' },
+  { id: 'claim-staff', name: 'Claim Staff', color: '#D97706' },
+  { id: 'claim-boss', name: 'Claim Boss', color: '#7C3AED' },
+  { id: 'hr', name: 'HR', color: '#2F855A' },
+  { id: 'admin', name: 'Admin', color: '#4B5563' },
+  { id: 'finance', name: 'Finance', color: '#DB2777' },
 ];
+
+const OLD_DEFAULT_CATEGORY_IDS = new Set([
+  'petty-cash',
+  'invoices',
+  'claims',
+  'contracts',
+  'id-hr',
+  'general',
+]);
 
 const DEFAULT_SETTINGS: AppSettings = {
   ocrEnabled: false,
@@ -113,6 +124,16 @@ function loadJson<T>(key: string, fallback: T): T {
   }
 }
 
+function loadInitialCategories(): Category[] {
+  const v2 = loadJson<Category[] | null>('deliscan_categories_v2', null);
+  if (Array.isArray(v2) && v2.length > 0) return v2;
+  const v1 = loadJson<Category[] | null>('deliscan_categories_v1', null);
+  const customFromV1 = Array.isArray(v1)
+    ? v1.filter((c) => c && c.id && c.name && !OLD_DEFAULT_CATEGORY_IDS.has(c.id))
+    : [];
+  return [...DEFAULT_CATEGORIES, ...customFromV1];
+}
+
 function makeDefaultFilename(catName: string, pattern: AppSettings['filenamePattern'], seq: number): string {
   const d = new Date();
   const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -136,12 +157,10 @@ export default function App() {
       return 'en';
     }
   });
-  const [categories, setCategories] = useState<Category[]>(() =>
-    loadJson('deliscan_categories_v1', DEFAULT_CATEGORIES)
-  );
+  const [categories, setCategories] = useState<Category[]>(() => loadInitialCategories());
   const [activeCategoryId, setActiveCategoryId] = useState<string>(() => {
-    const cats = loadJson('deliscan_categories_v1', DEFAULT_CATEGORIES);
-    return cats[0]?.id || 'petty-cash';
+    const cats = loadInitialCategories();
+    return cats[0]?.id || 'utility-bills';
   });
   const [settings, setSettings] = useState<AppSettings>(() => ({
     ...DEFAULT_SETTINGS,
@@ -196,9 +215,14 @@ export default function App() {
   const [latestPageIds, setLatestPageIds] = useState<string[]>([]);
   const [idFrontCanvas, setIdFrontCanvas] = useState<HTMLCanvasElement | null>(null);
   const [docSeq, setDocSeq] = useState(1);
-  const [filename, setFilename] = useState(() =>
-    makeDefaultFilename(DEFAULT_CATEGORIES[0].name, DEFAULT_SETTINGS.filenamePattern, 1)
-  );
+  const [filename, setFilename] = useState(() => {
+    const initialCats = loadInitialCategories();
+    return makeDefaultFilename(
+      initialCats[0]?.name || DEFAULT_CATEGORIES[0].name,
+      DEFAULT_SETTINGS.filenamePattern,
+      1
+    );
+  });
   const [shutterFlash, setShutterFlash] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -251,7 +275,7 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('deliscan_categories_v1', JSON.stringify(categories));
+      localStorage.setItem('deliscan_categories_v2', JSON.stringify(categories));
     } catch {
       // ignore
     }
@@ -819,6 +843,36 @@ export default function App() {
     [categories.length, docSeq, pages.length, saveCurrentBatch, settings.filenamePattern, showToast]
   );
 
+  const handleDeleteCategory = useCallback(
+    (id: string) => {
+      if (categories.length <= 1) {
+        showToast(
+          lang === 'bm'
+            ? 'Kena tinggal sekurang-kurangnya 1 Document Type.'
+            : 'Keep at least 1 Document Type.',
+          'info'
+        );
+        return;
+      }
+      const target = categories.find((c) => c.id === id);
+      const next = categories.filter((c) => c.id !== id);
+      setCategories(next);
+      if (activeCategoryId === id && next[0]) {
+        setActiveCategoryId(next[0].id);
+        if (pages.length === 0) {
+          setFilename(makeDefaultFilename(next[0].name, settings.filenamePattern, docSeq));
+        }
+      }
+      if (target) {
+        showToast(
+          lang === 'bm' ? `Buang "${target.name}"` : `Removed "${target.name}"`,
+          'info'
+        );
+      }
+    },
+    [activeCategoryId, categories, docSeq, lang, pages.length, settings.filenamePattern, showToast]
+  );
+
   // Move single scanned page thumbnail to another category (saves it cleanly as its own PDF in target category)
   const handleMovePageToCategory = useCallback(
     async (pageId: string, targetCatId: string) => {
@@ -993,7 +1047,6 @@ export default function App() {
 
   const cropPage = pages.find((p) => p.id === cropPageId) || null;
   const editPage = pages.find((p) => p.id === editPageId) || null;
-  const totalBatchKb = pages.reduce((acc, p) => acc + p.sizeKb, 0);
 
   return (
     <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#F7F7F5] text-[#14171A]">
@@ -1056,10 +1109,11 @@ export default function App() {
           filename={filename}
           aiBusy={aiBusy}
           pageCount={pages.length}
-          totalKb={totalBatchKb}
           shutterFlash={shutterFlash}
           isCapturing={isCapturing}
           onSelectCategory={handleSelectCategory}
+          onAddCategory={(name) => handleAddCategory(name)}
+          onDeleteCategory={handleDeleteCategory}
           onChangeFilename={setFilename}
           onTriggerAiName={() => pages[0] && runAiSmartName(pages[0])}
           onSelectCamera={(id) => connectCamera(id)}
@@ -1317,13 +1371,7 @@ export default function App() {
         onClose={() => setShowSettings(false)}
         onUpdateSettings={(patch) => setSettings((prev) => ({ ...prev, ...patch }))}
         onAddCategory={(name, color) => handleAddCategory(name, color)}
-        onDeleteCategory={(id) => {
-          setCategories((prev) => {
-            const next = prev.filter((c) => c.id !== id);
-            if (activeCategoryId === id && next[0]) setActiveCategoryId(next[0].id);
-            return next;
-          });
-        }}
+        onDeleteCategory={handleDeleteCategory}
         onRenameCategory={(id, name) => {
           setCategories((prev) => prev.map((c) => (c.id === id ? { ...c, name } : c)));
         }}
