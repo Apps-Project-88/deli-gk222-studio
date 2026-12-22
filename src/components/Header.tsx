@@ -4,6 +4,7 @@ import {
   Download,
   History,
   Settings,
+  LogOut,
 } from 'lucide-react';
 import { getStrings, type Lang } from '../lib/i18n';
 import { Tip } from './Tip';
@@ -18,6 +19,7 @@ interface HeaderProps {
   onInstallPwa: () => void;
   onOpenHistory: () => void;
   onOpenSettings: () => void;
+  onRequestExit: () => void;
 }
 
 export function Header({
@@ -30,6 +32,7 @@ export function Header({
   onInstallPwa,
   onOpenHistory,
   onOpenSettings,
+  onRequestExit,
 }: HeaderProps) {
   const t = getStrings(lang);
   return (
@@ -131,6 +134,23 @@ export function Header({
           >
             <Settings className="w-3.5 h-3.5" />
             <span>{t.settingsLabel}</span>
+          </button>
+        </Tip>
+
+        <Tip
+          text={
+            lang === 'bm'
+              ? 'Keluar app dengan selamat (tanya save dulu jika ada scan)'
+              : 'Exit app safely (prompts to save unsaved scans)'
+          }
+          placement="bottom"
+        >
+          <button
+            onClick={onRequestExit}
+            className="h-8 px-2.5 rounded-lg text-[12px] font-medium flex items-center gap-1.5 bg-[#FFF5F4] border border-[#F4C7C3] text-[#B82C20] hover:bg-[#FEEAE8] transition-colors cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Exit</span>
           </button>
         </Tip>
       </div>

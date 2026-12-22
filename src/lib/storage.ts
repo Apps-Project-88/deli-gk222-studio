@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import type { ScannedPage } from '../types';
 
 export interface DirHandleLike {
   name: string;
@@ -154,5 +155,73 @@ export async function loadPersistedDirHandle(): Promise<DirHandleLike | null> {
     });
   } catch {
     return null;
+  }
+}
+
+// Crash / Blackout-proof IndexedDB persistence for unsaved scanned pages
+const DRAFT_DB_NAME = 'deliscan_draft_v1';
+const DRAFT_STORE = 'drafts';
+const DRAFT_KEY = 'activeBatch';
+
+export interface PersistedDraftBatch {
+  pages: ScannedPage[];
+  activeCategoryId: string;
+  filename: string;
+  docSeq: number;
+  updatedAt: number;
+}
+
+function openDraftDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DRAFT_DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(DRAFT_STORE)) {
+        req.result.createObjectStore(DRAFT_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function saveDraftBatch(draft: PersistedDraftBatch): Promise<void> {
+  try {
+    const db = await openDraftDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(DRAFT_STORE, 'readwrite');
+      tx.objectStore(DRAFT_STORE).put(draft, DRAFT_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // ignore quota or private-mode IDB errors
+  }
+}
+
+export async function loadDraftBatch(): Promise<PersistedDraftBatch | null> {
+  try {
+    const db = await openDraftDb();
+    return await new Promise<PersistedDraftBatch | null>((resolve) => {
+      const tx = db.transaction(DRAFT_STORE, 'readonly');
+      const req = tx.objectStore(DRAFT_STORE).get(DRAFT_KEY);
+      req.onsuccess = () => resolve((req.result as PersistedDraftBatch) || null);
+      req.onerror = () => resolve(null);
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function clearDraftBatch(): Promise<void> {
+  try {
+    const db = await openDraftDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(DRAFT_STORE, 'readwrite');
+      tx.objectStore(DRAFT_STORE).delete(DRAFT_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // ignore
   }
 }

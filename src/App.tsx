@@ -56,8 +56,11 @@ import {
 import { detectBarcodesAndQr, runOfflineOcr } from './lib/ocr';
 import { buildSearchablePdf } from './lib/pdf';
 import {
+  clearDraftBatch,
+  loadDraftBatch,
   loadPersistedDirHandle,
   pickSaveDirectory,
+  saveDraftBatch,
   savePdfToCategoryFolder,
   type DirHandleLike,
 } from './lib/storage';
@@ -255,6 +258,10 @@ export default function App() {
   const [showGuide, setShowGuide] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [draftHydrated, setDraftHydrated] = useState(false);
+  const [showExitModal, setShowExitModal] = useState(false);
+  const [exitedCleanly, setExitedCleanly] = useState(false);
+  const isCleanExitingRef = useRef(false);
   const [mathConfirm, setMathConfirm] = useState<{
     title: string;
     subtitle: string;
@@ -362,12 +369,65 @@ export default function App() {
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
-  // Load persisted folder handle on startup
+  // Load persisted folder handle & recover unsaved scans on startup (blackout/crash protection)
   useEffect(() => {
     loadPersistedDirHandle().then((h) => {
       if (h) setSaveDir(h);
     });
+    loadDraftBatch()
+      .then((draft) => {
+        if (draft && Array.isArray(draft.pages) && draft.pages.length > 0) {
+          setPages(draft.pages);
+          if (draft.filename) setFilename(draft.filename);
+          if (typeof draft.docSeq === 'number' && draft.docSeq >= 1) setDocSeq(draft.docSeq);
+          if (draft.activeCategoryId) {
+            setActiveCategoryId((curr) =>
+              categories.some((c) => c.id === draft.activeCategoryId)
+                ? draft.activeCategoryId
+                : curr
+            );
+          }
+          showToast(
+            lang === 'bm'
+              ? `Restore semula ${draft.pages.length} page scan yang belum save dari sesi sebelum ni.`
+              : `Recovered ${draft.pages.length} unsaved scanned ${draft.pages.length === 1 ? 'page' : 'pages'} from previous session.`,
+            'ok'
+          );
+        }
+      })
+      .finally(() => {
+        setDraftHydrated(true);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Auto-persist unsaved scanned pages to IndexedDB so blackouts/crashes never lose scans
+  useEffect(() => {
+    if (!draftHydrated) return;
+    if (pages.length > 0) {
+      saveDraftBatch({
+        pages,
+        activeCategoryId,
+        filename,
+        docSeq,
+        updatedAt: Date.now(),
+      }).catch(() => {});
+    } else {
+      clearDraftBatch().catch(() => {});
+    }
+  }, [activeCategoryId, docSeq, draftHydrated, filename, pages]);
+
+  // Warn before closing/reloading browser tab if unsaved scans exist
+  useEffect(() => {
+    if (pages.length === 0) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isCleanExitingRef.current) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [pages.length]);
 
   // Start real GK222 camera or Demo Mode
   const startDemo = useCallback(
@@ -1209,7 +1269,17 @@ export default function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (showGuide || showSettings || showHistory || cropPageId || editPageId || mathConfirm) return;
+      if (
+        showGuide ||
+        showSettings ||
+        showHistory ||
+        cropPageId ||
+        editPageId ||
+        mathConfirm ||
+        showExitModal ||
+        exitedCleanly
+      )
+        return;
 
       if (e.code === 'Space') {
         e.preventDefault();
@@ -1239,6 +1309,8 @@ export default function App() {
     handleSelectCategory,
     pages.length,
     mathConfirm,
+    showExitModal,
+    exitedCleanly,
     saveCurrentBatch,
     showGuide,
     showHistory,
@@ -1256,6 +1328,46 @@ export default function App() {
       showToast('Folder picker requires Chrome or Edge. PDFs will download directly instead.', 'info');
     }
   };
+
+  const finishCleanExit = useCallback(async () => {
+    isCleanExitingRef.current = true;
+    stopStream(streamRef.current);
+    streamRef.current = null;
+    if (demoSimRef.current) {
+      demoSimRef.current.stop();
+      demoSimRef.current = null;
+    }
+    setIsCameraActive(false);
+    setIsContinuousRunning(false);
+    setPages([]);
+    setLatestPageIds([]);
+    setSelectedPageIds([]);
+    setAiSummary(null);
+    setAiSuggestedCategory(null);
+    await clearDraftBatch();
+    setShowExitModal(false);
+    setExitedCleanly(true);
+    try {
+      window.close();
+    } catch {
+      // browsers may keep regular tabs open; Exited Safely overlay handles this cleanly
+    }
+  }, []);
+
+  const handleRequestExit = useCallback(() => {
+    if (pages.length > 0) {
+      setShowExitModal(true);
+    } else {
+      finishCleanExit();
+    }
+  }, [finishCleanExit, pages.length]);
+
+  const handleSaveAndExit = useCallback(async () => {
+    const ok = await saveCurrentBatch();
+    if (ok) {
+      await finishCleanExit();
+    }
+  }, [finishCleanExit, saveCurrentBatch]);
 
   const handleInstallPwa = async () => {
     if (!deferredInstall) return;
@@ -1284,6 +1396,7 @@ export default function App() {
         onInstallPwa={handleInstallPwa}
         onOpenHistory={() => setShowHistory(true)}
         onOpenSettings={() => setShowSettings(true)}
+        onRequestExit={handleRequestExit}
       />
 
       <main className="flex-1 min-h-0 flex overflow-hidden">
@@ -1698,6 +1811,96 @@ export default function App() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Save-Before-Exit Confirmation Modal */}
+      {showExitModal && (
+        <div
+          onClick={() => setShowExitModal(false)}
+          className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-[#E4E6E8] shadow-2xl w-full max-w-md p-5 space-y-4 text-[#14171A]"
+          >
+            <div className="space-y-1.5">
+              <h3 className="font-semibold text-[16px]">
+                {lang === 'bm'
+                  ? `Save ${pages.length} page scan dulu sebelum keluar?`
+                  : `Save ${pages.length} scanned ${pages.length === 1 ? 'page' : 'pages'} before exiting?`}
+              </h3>
+              <p className="text-[12.5px] text-[#6B7280] leading-relaxed">
+                {lang === 'bm'
+                  ? 'Gambar scan anda kekal disimpan selamat walaupun berlaku blackout atau crash — hanya dipadam bila anda delete atau exit dengan betul.'
+                  : 'Your scanned images stay safely protected against blackouts or crashes — they are only removed when you delete them or exit properly.'}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowExitModal(false)}
+                disabled={isSaving}
+                className="h-9 px-3.5 rounded-xl border border-[#E4E6E8] bg-white text-[12.5px] font-medium text-[#4B5563] hover:text-[#14171A] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => finishCleanExit()}
+                disabled={isSaving}
+                className="h-9 px-3.5 rounded-xl border border-[#F4C7C3] bg-[#FFF5F4] hover:bg-[#FEE8E6] text-[#B82C20] text-[12.5px] font-semibold cursor-pointer transition-colors"
+              >
+                {lang === 'bm' ? 'Discard & Exit' : 'Discard & Exit'}
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveAndExit}
+                disabled={isSaving}
+                className="h-9 px-4 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-[12.5px] font-semibold disabled:opacity-45 cursor-pointer transition-colors"
+              >
+                {isSaving
+                  ? lang === 'bm'
+                    ? 'Tengah save...'
+                    : 'Saving...'
+                  : lang === 'bm'
+                    ? 'Save PDF & Exit'
+                    : 'Save PDF & Exit'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Clean Exit Confirmation Screen (when browser keeps regular tab open) */}
+      {exitedCleanly && (
+        <div className="fixed inset-0 z-[70] bg-[#F7F7F5] flex items-center justify-center p-6">
+          <div className="bg-white rounded-2xl border border-[#E4E6E8] shadow-xl max-w-md w-full p-6 text-center space-y-4">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-[#F0F9F4] border border-[#B7E1CA] flex items-center justify-center text-[#1E6B45] text-[22px] font-bold">
+              ✓
+            </div>
+            <div className="space-y-1">
+              <h2 className="font-semibold text-[17px] text-[#14171A]">
+                {lang === 'bm' ? 'DocScanner ditutup dengan selamat' : 'DocScanner closed cleanly'}
+              </h2>
+              <p className="text-[12.5px] text-[#6B7280] leading-relaxed">
+                {lang === 'bm'
+                  ? 'Semua scan sementara telah dikosongkan dan camera telah dimatikan. Anda boleh tutup tab browser ini sekarang.'
+                  : 'All temporary unsaved images have been cleared and the camera is off. You can safely close this browser tab now.'}
+              </p>
+            </div>
+            <button
+              onClick={() => {
+                isCleanExitingRef.current = false;
+                setExitedCleanly(false);
+                connectCamera();
+              }}
+              className="h-10 px-5 rounded-xl bg-[#14171A] hover:bg-[#2A2F35] text-white text-[13px] font-semibold cursor-pointer transition-colors"
+            >
+              {lang === 'bm' ? 'Buka Semula Scanner' : 'Reopen Scanner'}
+            </button>
+          </div>
         </div>
       )}
 
