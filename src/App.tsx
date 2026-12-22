@@ -1447,6 +1447,7 @@ export default function App() {
           pages={pages}
           latestPageIds={latestPageIds}
           selectedPageIds={activeSelectedIds}
+          filename={filename}
           ocrEnabled={settings.ocrEnabled}
           ocrRunning={ocrRunning}
           ocrProgress={ocrProgress}

@@ -13,6 +13,7 @@ import {
   CheckSquare,
   Square,
   Files,
+  FileText,
 } from 'lucide-react';
 import type { Category, ScannedPage } from '../types';
 import { getStrings, type Lang } from '../lib/i18n';
@@ -24,6 +25,7 @@ interface BatchPanelProps {
   pages: ScannedPage[];
   latestPageIds: string[];
   selectedPageIds: string[];
+  filename: string;
   ocrEnabled: boolean;
   ocrRunning: boolean;
   ocrProgress: number;
@@ -64,6 +66,7 @@ export function BatchPanel({
   pages,
   latestPageIds,
   selectedPageIds,
+  filename,
   ocrEnabled,
   ocrRunning,
   ocrProgress,
@@ -252,11 +255,18 @@ export function BatchPanel({
                         <Clock className="w-2.5 h-2.5 shrink-0 text-[#9CA3AF]" />
                         <span className="truncate">{formatScanTime(p.createdAt)}</span>
                       </div>
+                      <div
+                        title={`${filename}.pdf`}
+                        className="flex items-center gap-1 text-[9.5px] font-mono-num text-[#374151]"
+                      >
+                        <FileText className="w-2.5 h-2.5 shrink-0 text-[#9CA3AF]" />
+                        <span className="truncate">{filename}.pdf</span>
+                      </div>
                     </div>
 
-                    {/* Top-left NEW & OCR Badges */}
+                    {/* Top-left NEW & OCR Badges (fade out on hover so action bar has full room) */}
                     {(isNew || p.ocr) && (
-                      <div className="absolute top-1.5 left-1.5 z-10 flex items-center gap-1 pointer-events-none">
+                      <div className="absolute top-1.5 left-1.5 z-10 flex items-center gap-1 pointer-events-none group-hover:opacity-0 transition-opacity">
                         {isNew && (
                           <span className="px-1.5 py-0.5 rounded-full bg-[#D93829] text-white text-[9px] font-bold tracking-wider shadow-xs flex items-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
