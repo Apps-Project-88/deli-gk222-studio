@@ -993,6 +993,7 @@ export default function App() {
 
   const cropPage = pages.find((p) => p.id === cropPageId) || null;
   const editPage = pages.find((p) => p.id === editPageId) || null;
+  const totalBatchKb = pages.reduce((acc, p) => acc + p.sizeKb, 0);
 
   return (
     <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#F7F7F5] text-[#14171A]">
@@ -1048,10 +1049,19 @@ export default function App() {
           idFrontPending={Boolean(idFrontCanvas)}
           filter={filter}
           compression={compression}
+          categories={categories}
+          activeCategoryId={activeCategory.id}
           activeCategoryName={activeCategory.name}
           activeCategoryColor={activeCategory.color}
+          filename={filename}
+          aiBusy={aiBusy}
+          pageCount={pages.length}
+          totalKb={totalBatchKb}
           shutterFlash={shutterFlash}
           isCapturing={isCapturing}
+          onSelectCategory={handleSelectCategory}
+          onChangeFilename={setFilename}
+          onTriggerAiName={() => pages[0] && runAiSmartName(pages[0])}
           onSelectCamera={(id) => connectCamera(id)}
           onRefreshCameras={() => connectCamera(selectedCameraId || undefined)}
           onStartDemo={() => startDemo(demoDoc)}
@@ -1159,22 +1169,15 @@ export default function App() {
         <BatchPanel
           lang={lang}
           activeCategory={activeCategory}
-          categories={categories}
           pages={pages}
           latestPageIds={latestPageIds}
-          filename={filename}
           ocrEnabled={settings.ocrEnabled}
           ocrRunning={ocrRunning}
           ocrProgress={ocrProgress}
-          aiBusy={aiBusy}
-          hasGeminiKey={Boolean(settings.geminiApiKey.trim())}
           isSaving={isSaving}
           aiSummary={aiSummary}
           aiSuggestedCategory={aiSuggestedCategory}
-          onChangeFilename={setFilename}
-          onSelectCategory={handleSelectCategory}
           onToggleOcr={() => setSettings((s) => ({ ...s, ocrEnabled: !s.ocrEnabled }))}
-          onTriggerAiName={() => pages[0] && runAiSmartName(pages[0])}
           onAcceptAiCategory={(catName) => {
             const match = categories.find((c) => c.name.toLowerCase() === catName.toLowerCase());
             if (match) handleSelectCategory(match.id);

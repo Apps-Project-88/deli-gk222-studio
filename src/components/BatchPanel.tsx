@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import {
   FileCheck2,
   Trash2,
-  Sparkles,
   FileSearch,
   QrCode,
   ArrowUp,
@@ -20,22 +19,15 @@ import { Tip } from './Tip';
 interface BatchPanelProps {
   lang: Lang;
   activeCategory: Category;
-  categories: Category[];
   pages: ScannedPage[];
   latestPageIds: string[];
-  filename: string;
   ocrEnabled: boolean;
   ocrRunning: boolean;
   ocrProgress: number;
-  aiBusy: boolean;
-  hasGeminiKey: boolean;
   isSaving: boolean;
   aiSummary: string | null;
   aiSuggestedCategory: string | null;
-  onChangeFilename: (val: string) => void;
-  onSelectCategory: (id: string) => void;
   onToggleOcr: () => void;
-  onTriggerAiName: () => void;
   onAcceptAiCategory: (catName: string) => void;
   onMovePageOrder: (index: number, dir: -1 | 1) => void;
   onEditPage: (pageId: string) => void;
@@ -60,22 +52,15 @@ function formatScanTime(ts: number): string {
 export function BatchPanel({
   lang,
   activeCategory,
-  categories,
   pages,
   latestPageIds,
-  filename,
   ocrEnabled,
   ocrRunning,
   ocrProgress,
-  aiBusy,
-  hasGeminiKey,
   isSaving,
   aiSummary,
   aiSuggestedCategory,
-  onChangeFilename,
-  onSelectCategory,
   onToggleOcr,
-  onTriggerAiName,
   onAcceptAiCategory,
   onMovePageOrder,
   onEditPage,
@@ -85,7 +70,6 @@ export function BatchPanel({
   onClearBatch,
 }: BatchPanelProps) {
   const t = getStrings(lang);
-  const totalKb = pages.reduce((acc, p) => acc + p.sizeKb, 0);
   const allBarcodes = Array.from(new Set(pages.flatMap((p) => p.barcodes || [])));
   const gridScrollRef = useRef<HTMLDivElement | null>(null);
   const prevCountRef = useRef<number>(pages.length);
@@ -104,71 +88,21 @@ export function BatchPanel({
       data-tour="batch-panel"
       className="w-[340px] lg:w-[370px] shrink-0 bg-white border-l border-[#E4E6E8] flex flex-col overflow-hidden select-none"
     >
-      {/* Active Category & Document Header */}
-      <div className="p-3.5 border-b border-[#E4E6E8] space-y-2.5 bg-[#FAFBF9]">
+      {/* Compact Scanned Queue Header (OCR + Active Category Status) */}
+      <div className="p-3 border-b border-[#E4E6E8] space-y-2 bg-[#FAFBF9]">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6B7280]">
-            {t.activeCategoryFolder}
-          </span>
-          <span className="text-[10.5px] text-[#6B7280]">
-            {t.pageQueued(pages.length)}
-          </span>
-        </div>
-
-        {/* Category Selector Chips */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {categories.map((cat) => {
-            const active = cat.id === activeCategory.id;
-            return (
-              <button
-                key={cat.id}
-                onClick={() => onSelectCategory(cat.id)}
-                className={`px-2.5 py-1 rounded-full text-[11.5px] font-medium flex items-center gap-1.5 border transition-all cursor-pointer ${
-                  active
-                    ? 'bg-[#14171A] text-white border-[#14171A] shadow-2xs'
-                    : 'bg-white text-[#4B5563] border-[#E4E6E8] hover:border-[#9CA3AF]'
-                }`}
-              >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: cat.color }}
-                />
-                <span className="max-w-[120px] truncate">{cat.name}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Editable PDF Filename + AI Smart Name Button */}
-        <div className="space-y-1">
-          <div className="flex items-center justify-between">
-            <label className="text-[10.5px] font-medium text-[#6B7280]">{t.pdfFilename}</label>
-            <Tip text={t.tips.aiSmartName} placement="bottom">
-              <button
-                onClick={onTriggerAiName}
-                disabled={pages.length === 0 || aiBusy}
-                className="text-[11px] font-medium text-[#D93829] hover:text-[#B82C20] disabled:opacity-40 flex items-center gap-1 cursor-pointer"
-              >
-                {aiBusy ? (
-                  <Loader2 className="w-3 h-3 animate-spin" />
-                ) : (
-                  <Sparkles className="w-3 h-3" />
-                )}
-                <span>{aiBusy ? t.aiAnalyzing : t.aiSmartName}</span>
-              </button>
-            </Tip>
-          </div>
-          <div className="flex items-center rounded-lg border border-[#D8DCE0] bg-white overflow-hidden focus-within:border-[#D93829]">
-            <input
-              type="text"
-              value={filename}
-              onChange={(e) => onChangeFilename(e.target.value)}
-              className="flex-1 min-w-0 px-2.5 py-1.5 text-[12px] font-mono-num text-[#14171A] focus:outline-none"
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span
+              className="w-2.5 h-2.5 rounded-full shrink-0"
+              style={{ backgroundColor: activeCategory.color }}
             />
-            <span className="px-2 text-[11px] font-mono-num text-[#9CA3AF] bg-[#F7F7F5] border-l border-[#EFEFEF] py-1.5">
-              .pdf
+            <span className="text-[12px] font-semibold text-[#14171A] truncate">
+              {activeCategory.name}
             </span>
           </div>
+          <span className="text-[10.5px] font-mono-num text-[#6B7280] shrink-0">
+            {t.pageQueued(pages.length)}
+          </span>
         </div>
 
         {/* AI Suggestion Banner */}
@@ -180,7 +114,7 @@ export function BatchPanel({
                 onClick={() => onAcceptAiCategory(aiSuggestedCategory)}
                 className="text-[11px] font-semibold text-[#D93829] hover:underline cursor-pointer"
               >
-                Switch category to &ldquo;{aiSuggestedCategory}&rdquo; →
+                {t.switchCatTo(aiSuggestedCategory)}
               </button>
             )}
           </div>
@@ -195,7 +129,7 @@ export function BatchPanel({
         )}
 
         {/* Searchable OCR Toggle */}
-        <div className="flex items-center justify-between pt-0.5">
+        <div className="flex items-center justify-between">
           <label className="flex items-center gap-2 text-[11.5px] text-[#374151] cursor-pointer">
             <input
               type="checkbox"
@@ -352,18 +286,8 @@ export function BatchPanel({
         )}
       </div>
 
-      {/* Sticky Footer: Total Size + Save PDF */}
-      <div className="p-3.5 border-t border-[#E4E6E8] bg-white space-y-2">
-        <div className="flex items-center justify-between text-[11.5px]">
-          <span className="text-[#6B7280]">{t.estPdfSize}</span>
-          <span className="font-mono-num font-semibold text-[#14171A]">
-            {pages.length} {pages.length === 1 ? 'page' : 'pages'} ·{' '}
-            <span className="text-[#1E6B45]">
-              {totalKb >= 1024 ? `${(totalKb / 1024).toFixed(2)} MB` : `~${totalKb} KB`}
-            </span>
-          </span>
-        </div>
-
+      {/* Sticky Footer: Clear + Save PDF */}
+      <div className="p-3 border-t border-[#E4E6E8] bg-white">
         <div className="flex items-center gap-2">
           <Tip text={t.tips.clearBatch}>
             <button

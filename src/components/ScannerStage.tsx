@@ -23,9 +23,11 @@ import {
   RotateCcw,
   Download,
   AlignVerticalJustifyCenter,
+  Loader2,
 } from 'lucide-react';
 import type {
   CameraInfo,
+  Category,
   CompressionProfileId,
   FilterMode,
   LightingPresetId,
@@ -80,10 +82,19 @@ interface ScannerStageProps {
   idFrontPending: boolean;
   filter: FilterMode;
   compression: CompressionProfileId;
+  categories: Category[];
+  activeCategoryId: string;
   activeCategoryName: string;
   activeCategoryColor: string;
+  filename: string;
+  aiBusy: boolean;
+  pageCount: number;
+  totalKb: number;
   shutterFlash: boolean;
   isCapturing: boolean;
+  onSelectCategory: (id: string) => void;
+  onChangeFilename: (val: string) => void;
+  onTriggerAiName: () => void;
   onSelectCamera: (id: string) => void;
   onRefreshCameras: () => void;
   onStartDemo: () => void;
@@ -147,10 +158,19 @@ export function ScannerStage({
   idFrontPending,
   filter,
   compression,
+  categories,
+  activeCategoryId,
   activeCategoryName,
   activeCategoryColor,
+  filename,
+  aiBusy,
+  pageCount,
+  totalKb,
   shutterFlash,
   isCapturing,
+  onSelectCategory,
+  onChangeFilename,
+  onTriggerAiName,
   onSelectCamera,
   onRefreshCameras,
   onStartDemo,
@@ -212,6 +232,81 @@ export function ScannerStage({
 
   return (
     <div className="flex-1 min-w-0 flex flex-col bg-[#F7F7F5] p-3 gap-2.5 overflow-hidden">
+      {/* Top Bar: Active Category Folder + PDF Filename (Left) & Estimated PDF Size (Right) */}
+      <div className="bg-white rounded-2xl border border-[#E4E6E8] px-3 py-2 shadow-2xs space-y-1.5 select-none">
+        {/* Row 1: Category chips (left) + Estimated PDF size (right) */}
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] mr-0.5 shrink-0">
+              {t.activeCategoryFolder}
+            </span>
+            {categories.map((cat) => {
+              const active = cat.id === activeCategoryId;
+              return (
+                <button
+                  key={cat.id}
+                  onClick={() => onSelectCategory(cat.id)}
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium flex items-center gap-1.5 border transition-all cursor-pointer ${
+                    active
+                      ? 'bg-[#14171A] text-white border-[#14171A] shadow-2xs'
+                      : 'bg-white text-[#4B5563] border-[#E4E6E8] hover:border-[#9CA3AF]'
+                  }`}
+                >
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: cat.color }}
+                  />
+                  <span className="max-w-[130px] truncate">{cat.name}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Estimated PDF Size Pill (Top-Right) */}
+          <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#F7F7F5] border border-[#E4E6E8] text-[11px] shrink-0">
+            <span className="text-[#6B7280]">{t.estPdfSize}</span>
+            <span className="font-mono-num font-semibold text-[#14171A]">
+              {pageCount} {pageCount === 1 ? 'page' : 'pages'} ·{' '}
+              <span className="text-[#1E6B45]">
+                {totalKb >= 1024 ? `${(totalKb / 1024).toFixed(2)} MB` : `~${totalKb} KB`}
+              </span>
+            </span>
+          </div>
+        </div>
+
+        {/* Row 2: PDF Filename input + AI Smart Name button */}
+        <div className="flex items-center gap-2">
+          <label className="text-[10.5px] font-medium text-[#6B7280] shrink-0">
+            {t.pdfFilename}
+          </label>
+          <div className="flex-1 max-w-[420px] flex items-center rounded-lg border border-[#D8DCE0] bg-white overflow-hidden focus-within:border-[#D93829]">
+            <input
+              type="text"
+              value={filename}
+              onChange={(e) => onChangeFilename(e.target.value)}
+              className="flex-1 min-w-0 px-2.5 py-1 text-[11.5px] font-mono-num text-[#14171A] focus:outline-none"
+            />
+            <span className="px-2 text-[10.5px] font-mono-num text-[#9CA3AF] bg-[#F7F7F5] border-l border-[#EFEFEF] py-1">
+              .pdf
+            </span>
+          </div>
+          <Tip text={t.tips.aiSmartName} placement="bottom">
+            <button
+              onClick={onTriggerAiName}
+              disabled={pageCount === 0 || aiBusy}
+              className="h-7 px-2.5 rounded-lg border border-[#F4C7C3] bg-[#FFF5F4] text-[11px] font-medium text-[#D93829] hover:bg-[#FEE8E6] disabled:opacity-40 flex items-center gap-1 cursor-pointer shrink-0"
+            >
+              {aiBusy ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                <Sparkles className="w-3 h-3" />
+              )}
+              <span>{aiBusy ? t.aiAnalyzing : t.aiSmartName}</span>
+            </button>
+          </Tip>
+        </div>
+      </div>
+
       {/* Live Camera Viewfinder */}
       <div
         data-tour="stage"
