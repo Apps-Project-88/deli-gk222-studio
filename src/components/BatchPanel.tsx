@@ -11,6 +11,9 @@ import {
   Loader2,
   PenTool,
   Clock,
+  CheckSquare,
+  Square,
+  Files,
 } from 'lucide-react';
 import type { Category, ScannedPage } from '../types';
 import { getStrings, type Lang } from '../lib/i18n';
@@ -21,6 +24,7 @@ interface BatchPanelProps {
   activeCategory: Category;
   pages: ScannedPage[];
   latestPageIds: string[];
+  selectedPageIds: string[];
   ocrEnabled: boolean;
   ocrRunning: boolean;
   ocrProgress: number;
@@ -30,10 +34,16 @@ interface BatchPanelProps {
   onToggleOcr: () => void;
   onAcceptAiCategory: (catName: string) => void;
   onMovePageOrder: (index: number, dir: -1 | 1) => void;
+  onToggleSelectPage: (pageId: string) => void;
+  onSelectAllPages: () => void;
+  onClearSelection: () => void;
   onEditPage: (pageId: string) => void;
   onCropPage: (pageId: string) => void;
   onPageContextMenu: (e: React.MouseEvent, pageId: string) => void;
   onSaveBatch: () => void;
+  onSaveSelectedMerged: (ids: string[]) => void;
+  onSaveSelectedSeparately: (ids: string[]) => void;
+  onDeleteSelectedPages: (ids: string[]) => void;
   onClearBatch: () => void;
 }
 
@@ -54,6 +64,7 @@ export function BatchPanel({
   activeCategory,
   pages,
   latestPageIds,
+  selectedPageIds,
   ocrEnabled,
   ocrRunning,
   ocrProgress,
@@ -63,10 +74,16 @@ export function BatchPanel({
   onToggleOcr,
   onAcceptAiCategory,
   onMovePageOrder,
+  onToggleSelectPage,
+  onSelectAllPages,
+  onClearSelection,
   onEditPage,
   onCropPage,
   onPageContextMenu,
   onSaveBatch,
+  onSaveSelectedMerged,
+  onSaveSelectedSeparately,
+  onDeleteSelectedPages,
   onClearBatch,
 }: BatchPanelProps) {
   const t = getStrings(lang);
@@ -82,6 +99,8 @@ export function BatchPanel({
   }, [pages.length]);
 
   const displayPages = pages.map((page, origIdx) => ({ page, origIdx })).reverse();
+  const selectedCount = selectedPageIds.length;
+  const allSelected = pages.length > 0 && selectedCount === pages.length;
 
   return (
     <aside
@@ -170,22 +189,41 @@ export function BatchPanel({
           </div>
         ) : (
           <>
-            <div className="flex items-center justify-between text-[10px] text-[#6B7280] px-0.5">
-              <span>{t.latestFirstHint}</span>
+            <div className="flex items-center justify-between gap-2 text-[10px] text-[#6B7280] px-0.5">
+              <span className="truncate">{t.latestFirstHint}</span>
+              <button
+                onClick={allSelected ? onClearSelection : onSelectAllPages}
+                className="shrink-0 flex items-center gap-1 font-medium text-[#2563EB] hover:text-[#1D4ED8] cursor-pointer"
+              >
+                {allSelected ? (
+                  <>
+                    <CheckSquare className="w-3 h-3" />
+                    <span>{lang === 'bm' ? 'Unselect Semua' : 'Unselect All'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Square className="w-3 h-3" />
+                    <span>{lang === 'bm' ? 'Select Semua' : 'Select All'}</span>
+                  </>
+                )}
+              </button>
             </div>
             <div className="grid grid-cols-2 gap-2.5">
               {displayPages.map(({ page: p, origIdx }) => {
                 const isNew = latestPageIds.includes(p.id);
+                const isSelected = selectedPageIds.includes(p.id);
                 return (
                   <div
                     key={p.id}
                     onDoubleClick={() => onEditPage(p.id)}
                     onContextMenu={(e) => onPageContextMenu(e, p.id)}
                     title={t.doubleClickHint}
-                    className={`group relative bg-white rounded-xl border overflow-hidden shadow-2xs hover:border-[#14171A]/40 transition-all cursor-zoom-in ${
-                      isNew
-                        ? 'border-[#D93829]/60 ring-1 ring-[#D93829]/20'
-                        : 'border-[#E4E6E8]'
+                    className={`group relative rounded-xl border overflow-hidden shadow-2xs hover:border-[#14171A]/40 transition-all cursor-zoom-in ${
+                      isSelected
+                        ? 'bg-[#F8FAFF] border-[#2563EB] ring-2 ring-[#2563EB]/25'
+                        : isNew
+                          ? 'bg-white border-[#D93829]/60 ring-1 ring-[#D93829]/20'
+                          : 'bg-white border-[#E4E6E8]'
                     }`}
                   >
                     <div className="aspect-[3/4] bg-[#EFEFEF] flex items-center justify-center overflow-hidden p-1">
@@ -196,13 +234,26 @@ export function BatchPanel({
                       />
                     </div>
 
-                    {/* Page Index, KB Badge & Scan Date/Time */}
+                    {/* Tick Box, Page Index, KB Badge & Scan Date/Time */}
                     <div className="px-2 py-1.5 border-t border-[#EFEFEF] space-y-0.5">
-                      <div className="flex items-center justify-between text-[10.5px]">
-                        <span className="font-mono-num font-semibold text-[#14171A] truncate">
-                          #{origIdx + 1}
-                          {p.label ? ` · ${p.label}` : ''}
-                        </span>
+                      <div className="flex items-center justify-between gap-1 text-[10.5px]">
+                        <label
+                          onClick={(e) => e.stopPropagation()}
+                          onDoubleClick={(e) => e.stopPropagation()}
+                          title={lang === 'bm' ? 'Tick untuk multi-save' : 'Tick to select for multi-save'}
+                          className="flex items-center gap-1.5 min-w-0 cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => onToggleSelectPage(p.id)}
+                            className="w-3.5 h-3.5 rounded accent-[#2563EB] cursor-pointer shrink-0"
+                          />
+                          <span className="font-mono-num font-semibold text-[#14171A] truncate">
+                            #{origIdx + 1}
+                            {p.label ? ` · ${p.label}` : ''}
+                          </span>
+                        </label>
                         <span className="font-mono-num text-[#1E6B45] bg-[#F0F9F4] px-1.5 py-0.5 rounded shrink-0">
                           {p.sizeKb} KB
                         </span>
@@ -289,35 +340,94 @@ export function BatchPanel({
         )}
       </div>
 
-      {/* Sticky Footer: Clear + Save PDF */}
-      <div className="p-3 border-t border-[#E4E6E8] bg-white">
-        <div className="flex items-center gap-2">
-          <Tip text={t.tips.clearBatch}>
-            <button
-              onClick={onClearBatch}
-              disabled={pages.length === 0 || isSaving}
-              className="h-10 px-3 rounded-xl border border-[#E4E6E8] bg-white text-[12px] font-medium text-[#4B5563] hover:text-[#B82C20] hover:border-[#F4C7C3] disabled:opacity-35 flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>{t.clearBtn}</span>
-            </button>
-          </Tip>
+      {/* Sticky Footer: Multi-Save (when ticked) OR Clear + Save All PDF */}
+      <div className="p-3 border-t border-[#E4E6E8] bg-white space-y-2">
+        {selectedCount > 0 ? (
+          <>
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="font-semibold text-[#2563EB]">
+                {lang === 'bm' ? `${selectedCount} dipilih` : `${selectedCount} selected`}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={onClearSelection}
+                  disabled={isSaving}
+                  className="text-[#6B7280] hover:text-[#14171A] cursor-pointer"
+                >
+                  {lang === 'bm' ? 'Unselect' : 'Unselect'}
+                </button>
+                <button
+                  onClick={() => onDeleteSelectedPages(selectedPageIds)}
+                  disabled={isSaving}
+                  className="text-[#D93829] hover:text-[#B82C20] font-medium flex items-center gap-0.5 cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>{lang === 'bm' ? 'Delete' : 'Delete'}</span>
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                onClick={() => onSaveSelectedMerged(selectedPageIds)}
+                disabled={isSaving}
+                className="h-9 px-2.5 rounded-xl bg-[#14171A] hover:bg-[#2A2F35] text-white text-[11.5px] font-semibold flex items-center justify-center gap-1.5 disabled:opacity-40 transition-colors cursor-pointer"
+              >
+                {isSaving ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FileCheck2 className="w-3.5 h-3.5 text-[#48BB78] shrink-0" />
+                )}
+                <span className="truncate">
+                  {lang === 'bm' ? `Save ${selectedCount} (1 PDF)` : `Save ${selectedCount} (1 PDF)`}
+                </span>
+              </button>
+              <button
+                onClick={() => onSaveSelectedSeparately(selectedPageIds)}
+                disabled={isSaving}
+                className="h-9 px-2.5 rounded-xl bg-[#1E6B45] hover:bg-[#175536] text-white text-[11.5px] font-semibold flex items-center justify-center gap-1.5 disabled:opacity-40 transition-colors cursor-pointer"
+              >
+                {isSaving ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Files className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span className="truncate">
+                  {lang === 'bm'
+                    ? `Save ${selectedCount} PDF Asing`
+                    : `Save ${selectedCount} Separate`}
+                </span>
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="flex items-center gap-2">
+            <Tip text={t.tips.clearBatch}>
+              <button
+                onClick={onClearBatch}
+                disabled={pages.length === 0 || isSaving}
+                className="h-10 px-3 rounded-xl border border-[#E4E6E8] bg-white text-[12px] font-medium text-[#4B5563] hover:text-[#B82C20] hover:border-[#F4C7C3] disabled:opacity-35 flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{t.clearBtn}</span>
+              </button>
+            </Tip>
 
-          <Tip text={t.tips.savePdf} className="flex-1">
-            <button
-              onClick={onSaveBatch}
-              disabled={pages.length === 0 || isSaving}
-              className="w-full h-10 px-4 rounded-xl bg-[#14171A] hover:bg-[#2A2F35] text-white text-[13px] font-semibold flex items-center justify-center gap-2 disabled:opacity-40 transition-colors cursor-pointer"
-            >
-              {isSaving ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <FileCheck2 className="w-4 h-4 text-[#48BB78]" />
-              )}
-              <span>{isSaving ? t.buildingPdf : t.finishSavePdf}</span>
-            </button>
-          </Tip>
-        </div>
+            <Tip text={t.tips.savePdf} className="flex-1">
+              <button
+                onClick={onSaveBatch}
+                disabled={pages.length === 0 || isSaving}
+                className="w-full h-10 px-4 rounded-xl bg-[#14171A] hover:bg-[#2A2F35] text-white text-[13px] font-semibold flex items-center justify-center gap-2 disabled:opacity-40 transition-colors cursor-pointer"
+              >
+                {isSaving ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <FileCheck2 className="w-4 h-4 text-[#48BB78]" />
+                )}
+                <span>{isSaving ? t.buildingPdf : t.finishSavePdf}</span>
+              </button>
+            </Tip>
+          </div>
+        )}
       </div>
     </aside>
   );

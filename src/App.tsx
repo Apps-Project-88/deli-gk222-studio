@@ -211,6 +211,7 @@ export default function App() {
 
   const [pages, setPages] = useState<ScannedPage[]>([]);
   const [latestPageIds, setLatestPageIds] = useState<string[]>([]);
+  const [selectedPageIds, setSelectedPageIds] = useState<string[]>([]);
   const [idFrontCanvas, setIdFrontCanvas] = useState<HTMLCanvasElement | null>(null);
   const [docSeq, setDocSeq] = useState(1);
   const [filename, setFilename] = useState(() => {
@@ -241,12 +242,16 @@ export default function App() {
   const [showGuide, setShowGuide] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
-  const [pendingDeleteCat, setPendingDeleteCat] = useState<{
-    cat: Category;
+  const [mathConfirm, setMathConfirm] = useState<{
+    title: string;
+    subtitle: string;
+    dotColor?: string;
+    confirmLabel: string;
     a: number;
     b: number;
     answer: string;
     wrong: boolean;
+    onConfirm: () => void;
   } | null>(null);
   const [showTour, setShowTour] = useState(() => {
     const params = new URLSearchParams(window.location.search);
@@ -761,6 +766,7 @@ export default function App() {
           setDocSeq(nextSeq);
           setPages([]);
           setLatestPageIds([]);
+          setSelectedPageIds([]);
           setAiSummary(null);
           setAiSuggestedCategory(null);
           setFilename(makeDefaultFilename(targetCat.name, settings.filenamePattern, nextSeq));
@@ -844,6 +850,34 @@ export default function App() {
     [categories.length, docSeq, pages.length, saveCurrentBatch, settings.filenamePattern, showToast]
   );
 
+  const openMathConfirm = useCallback(
+    (opts: {
+      title: string;
+      subtitle: string;
+      dotColor?: string;
+      confirmLabel: string;
+      onConfirm: () => void;
+    }) => {
+      const a = Math.floor(Math.random() * 5) + 1;
+      const b = Math.floor(Math.random() * 4) + 1;
+      setMathConfirm({ ...opts, a, b, answer: '', wrong: false });
+    },
+    []
+  );
+
+  const submitMathConfirm = useCallback(() => {
+    if (!mathConfirm) return;
+    const expected = mathConfirm.a + mathConfirm.b;
+    const parsed = Number(mathConfirm.answer.trim());
+    if (mathConfirm.answer.trim() === '' || parsed !== expected) {
+      setMathConfirm((prev) => (prev ? { ...prev, wrong: true } : null));
+      return;
+    }
+    const action = mathConfirm.onConfirm;
+    setMathConfirm(null);
+    action();
+  }, [mathConfirm]);
+
   const handleDeleteCategory = useCallback(
     (id: string) => {
       if (categories.length <= 1) {
@@ -857,40 +891,149 @@ export default function App() {
       }
       const target = categories.find((c) => c.id === id);
       if (!target) return;
-      const a = Math.floor(Math.random() * 5) + 1;
-      const b = Math.floor(Math.random() * 4) + 1;
-      setPendingDeleteCat({ cat: target, a, b, answer: '', wrong: false });
+      openMathConfirm({
+        title:
+          lang === 'bm'
+            ? `Confirm nak delete "${target.name}"?`
+            : `Delete "${target.name}"?`,
+        subtitle:
+          lang === 'bm'
+            ? 'Untuk elak ter-delete, jawab soalan senang ni dulu:'
+            : 'To prevent accidental deletion, solve this quick question:',
+        dotColor: target.color,
+        confirmLabel: 'Confirm Delete',
+        onConfirm: () => {
+          setCategories((prev) => {
+            const next = prev.filter((c) => c.id !== target.id);
+            if (next.length === 0) return prev;
+            if (activeCategoryId === target.id && next[0]) {
+              setActiveCategoryId(next[0].id);
+              if (pages.length === 0) {
+                setFilename(makeDefaultFilename(next[0].name, settings.filenamePattern, docSeq));
+              }
+            }
+            return next;
+          });
+          showToast(
+            lang === 'bm' ? `Buang "${target.name}"` : `Removed "${target.name}"`,
+            'info'
+          );
+        },
+      });
     },
-    [categories, lang, showToast]
+    [activeCategoryId, categories, docSeq, lang, openMathConfirm, pages.length, settings.filenamePattern, showToast]
   );
 
-  const confirmDeleteCategory = useCallback(() => {
-    if (!pendingDeleteCat) return;
-    const expected = pendingDeleteCat.a + pendingDeleteCat.b;
-    const parsed = Number(pendingDeleteCat.answer.trim());
-    if (pendingDeleteCat.answer.trim() === '' || parsed !== expected) {
-      setPendingDeleteCat((prev) => (prev ? { ...prev, wrong: true } : null));
-      return;
-    }
-    const { cat } = pendingDeleteCat;
-    const next = categories.filter((c) => c.id !== cat.id);
-    if (next.length === 0) {
-      setPendingDeleteCat(null);
-      return;
-    }
-    setCategories(next);
-    if (activeCategoryId === cat.id && next[0]) {
-      setActiveCategoryId(next[0].id);
-      if (pages.length === 0) {
-        setFilename(makeDefaultFilename(next[0].name, settings.filenamePattern, docSeq));
+  const handleRequestClearBatch = useCallback(() => {
+    if (pages.length === 0) return;
+    const count = pages.length;
+    openMathConfirm({
+      title:
+        lang === 'bm'
+          ? `Confirm nak clear semua ${count} page?`
+          : `Clear all ${count} scanned ${count === 1 ? 'page' : 'pages'}?`,
+      subtitle:
+        lang === 'bm'
+          ? 'Untuk elak ter-clear scan anda, jawab soalan senang ni dulu:'
+          : 'To prevent accidental clear, solve this quick question:',
+      confirmLabel: 'Confirm Clear',
+      onConfirm: () => {
+        setPages([]);
+        setLatestPageIds([]);
+        setSelectedPageIds([]);
+        setAiSummary(null);
+        setAiSuggestedCategory(null);
+        showToast(
+          lang === 'bm' ? 'Batch scan dah clear.' : 'Cleared current unsaved batch.',
+          'info'
+        );
+      },
+    });
+  }, [lang, openMathConfirm, pages.length, showToast]);
+
+  const handleDeleteSelectedPages = useCallback(
+    (ids: string[]) => {
+      if (ids.length === 0) return;
+      const count = ids.length;
+      openMathConfirm({
+        title:
+          lang === 'bm'
+            ? `Confirm nak delete ${count} page yang ditick?`
+            : `Delete ${count} selected ${count === 1 ? 'page' : 'pages'}?`,
+        subtitle:
+          lang === 'bm'
+            ? 'Untuk elak ter-delete, jawab soalan senang ni dulu:'
+            : 'To prevent accidental deletion, solve this quick question:',
+        confirmLabel: 'Confirm Delete',
+        onConfirm: () => {
+          const idSet = new Set(ids);
+          setPages((prev) => prev.filter((p) => !idSet.has(p.id)));
+          setSelectedPageIds((prev) => prev.filter((id) => !idSet.has(id)));
+          setLatestPageIds((prev) => prev.filter((id) => !idSet.has(id)));
+          showToast(
+            lang === 'bm' ? `Dah buang ${count} page.` : `Deleted ${count} selected ${count === 1 ? 'page' : 'pages'}.`,
+            'info'
+          );
+        },
+      });
+    },
+    [lang, openMathConfirm, showToast]
+  );
+
+  const handleSaveSelectedMerged = useCallback(
+    async (ids: string[]) => {
+      const idSet = new Set(ids);
+      const picked = pages.filter((p) => idSet.has(p.id));
+      if (picked.length === 0) return;
+      const ok = await saveCurrentBatch(picked, activeCategory, filename);
+      if (ok) {
+        setPages((prev) => prev.filter((p) => !idSet.has(p.id)));
+        setSelectedPageIds((prev) => prev.filter((id) => !idSet.has(id)));
+        setLatestPageIds((prev) => prev.filter((id) => !idSet.has(id)));
+        const nextSeq = docSeq + 1;
+        setDocSeq(nextSeq);
+        setFilename(makeDefaultFilename(activeCategory.name, settings.filenamePattern, nextSeq));
       }
-    }
-    setPendingDeleteCat(null);
-    showToast(
-      lang === 'bm' ? `Buang "${cat.name}"` : `Removed "${cat.name}"`,
-      'info'
-    );
-  }, [activeCategoryId, categories, docSeq, lang, pages.length, pendingDeleteCat, settings.filenamePattern, showToast]);
+    },
+    [activeCategory, docSeq, filename, pages, saveCurrentBatch, settings.filenamePattern]
+  );
+
+  const handleSaveSelectedSeparately = useCallback(
+    async (ids: string[]) => {
+      const idSet = new Set(ids);
+      const picked = pages.filter((p) => idSet.has(p.id));
+      if (picked.length === 0) return;
+      const savedIds: string[] = [];
+      for (let i = 0; i < picked.length; i++) {
+        const singleName = makeDefaultFilename(
+          activeCategory.name,
+          settings.filenamePattern,
+          docSeq + i
+        );
+        const ok = await saveCurrentBatch([picked[i]], activeCategory, singleName);
+        if (ok) savedIds.push(picked[i].id);
+        if (!saveDir && i < picked.length - 1) {
+          await new Promise((r) => setTimeout(r, 180));
+        }
+      }
+      if (savedIds.length > 0) {
+        const savedSet = new Set(savedIds);
+        setPages((prev) => prev.filter((p) => !savedSet.has(p.id)));
+        setSelectedPageIds((prev) => prev.filter((id) => !savedSet.has(id)));
+        setLatestPageIds((prev) => prev.filter((id) => !savedSet.has(id)));
+        const nextSeq = docSeq + savedIds.length;
+        setDocSeq(nextSeq);
+        setFilename(makeDefaultFilename(activeCategory.name, settings.filenamePattern, nextSeq));
+        showToast(
+          lang === 'bm'
+            ? `Dah save ${savedIds.length} PDF berasingan ke "${activeCategory.name}"!`
+            : `Saved ${savedIds.length} separate PDFs into "${activeCategory.name}"!`,
+          'ok'
+        );
+      }
+    },
+    [activeCategory, docSeq, lang, pages, saveCurrentBatch, saveDir, settings.filenamePattern, showToast]
+  );
 
   const handleRestoreDefaultCategories = useCallback(() => {
     setCategories((prev) => {
@@ -1024,7 +1167,7 @@ export default function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (showGuide || showSettings || showHistory || cropPageId || editPageId || pendingDeleteCat) return;
+      if (showGuide || showSettings || showHistory || cropPageId || editPageId || mathConfirm) return;
 
       if (e.code === 'Space') {
         e.preventDefault();
@@ -1053,7 +1196,7 @@ export default function App() {
     editPageId,
     handleSelectCategory,
     pages.length,
-    pendingDeleteCat,
+    mathConfirm,
     saveCurrentBatch,
     showGuide,
     showHistory,
@@ -1084,6 +1227,7 @@ export default function App() {
 
   const cropPage = pages.find((p) => p.id === cropPageId) || null;
   const editPage = pages.find((p) => p.id === editPageId) || null;
+  const activeSelectedIds = selectedPageIds.filter((id) => pages.some((p) => p.id === id));
 
   return (
     <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#F7F7F5] text-[#14171A]">
@@ -1258,6 +1402,7 @@ export default function App() {
           activeCategory={activeCategory}
           pages={pages}
           latestPageIds={latestPageIds}
+          selectedPageIds={activeSelectedIds}
           ocrEnabled={settings.ocrEnabled}
           ocrRunning={ocrRunning}
           ocrProgress={ocrProgress}
@@ -1278,6 +1423,13 @@ export default function App() {
               return next;
             });
           }}
+          onToggleSelectPage={(id) =>
+            setSelectedPageIds((prev) =>
+              prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+            )
+          }
+          onSelectAllPages={() => setSelectedPageIds(pages.map((p) => p.id))}
+          onClearSelection={() => setSelectedPageIds([])}
           onEditPage={(id) => setEditPageId(id)}
           onCropPage={(id) => setCropPageId(id)}
           onPageContextMenu={(e, pageId) => {
@@ -1286,13 +1438,10 @@ export default function App() {
             setContextMenu({ type: 'page', x: e.clientX, y: e.clientY, pageId });
           }}
           onSaveBatch={() => saveCurrentBatch()}
-          onClearBatch={() => {
-            setPages([]);
-            setLatestPageIds([]);
-            setAiSummary(null);
-            setAiSuggestedCategory(null);
-            showToast('Cleared current unsaved batch.', 'info');
-          }}
+          onSaveSelectedMerged={handleSaveSelectedMerged}
+          onSaveSelectedSeparately={handleSaveSelectedSeparately}
+          onDeleteSelectedPages={handleDeleteSelectedPages}
+          onClearBatch={handleRequestClearBatch}
         />
       </main>
 
@@ -1422,66 +1571,60 @@ export default function App() {
         }}
       />
 
-      {/* Easy Math Confirmation Modal for Deleting a Document Type */}
-      {pendingDeleteCat && (
+      {/* Reusable Easy Math Confirmation Modal (Category Delete, Clear Batch, Delete Selected) */}
+      {mathConfirm && (
         <div
-          onClick={() => setPendingDeleteCat(null)}
+          onClick={() => setMathConfirm(null)}
           className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4"
         >
           <form
             onClick={(e) => e.stopPropagation()}
             onSubmit={(e) => {
               e.preventDefault();
-              confirmDeleteCategory();
+              submitMathConfirm();
             }}
             className="bg-white rounded-2xl border border-[#E4E6E8] shadow-2xl w-full max-w-sm p-5 space-y-4 text-[#14171A]"
           >
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span
-                  className="w-3 h-3 rounded-full shrink-0"
-                  style={{ backgroundColor: pendingDeleteCat.cat.color }}
-                />
-                <h3 className="font-semibold text-[15px]">
-                  {lang === 'bm'
-                    ? `Confirm nak delete "${pendingDeleteCat.cat.name}"?`
-                    : `Delete "${pendingDeleteCat.cat.name}"?`}
-                </h3>
+                {mathConfirm.dotColor && (
+                  <span
+                    className="w-3 h-3 rounded-full shrink-0"
+                    style={{ backgroundColor: mathConfirm.dotColor }}
+                  />
+                )}
+                <h3 className="font-semibold text-[15px]">{mathConfirm.title}</h3>
               </div>
-              <p className="text-[12px] text-[#6B7280]">
-                {lang === 'bm'
-                  ? 'Untuk elak ter-delete, jawab soalan senang ni dulu:'
-                  : 'To prevent accidental deletion, solve this quick question:'}
-              </p>
+              <p className="text-[12px] text-[#6B7280]">{mathConfirm.subtitle}</p>
             </div>
 
             <div className="flex items-center justify-center gap-3 py-3 px-4 rounded-xl bg-[#F7F7F5] border border-[#E4E6E8]">
               <span className="text-[20px] font-bold font-mono-num text-[#14171A]">
-                {pendingDeleteCat.a} + {pendingDeleteCat.b} =
+                {mathConfirm.a} + {mathConfirm.b} =
               </span>
               <input
                 autoFocus
                 type="number"
                 inputMode="numeric"
-                value={pendingDeleteCat.answer}
+                value={mathConfirm.answer}
                 onChange={(e) =>
-                  setPendingDeleteCat((prev) =>
+                  setMathConfirm((prev) =>
                     prev ? { ...prev, answer: e.target.value, wrong: false } : null
                   )
                 }
                 onKeyDown={(e) => {
-                  if (e.key === 'Escape') setPendingDeleteCat(null);
+                  if (e.key === 'Escape') setMathConfirm(null);
                 }}
                 placeholder="?"
                 className={`w-20 h-10 text-center text-[18px] font-bold font-mono-num rounded-lg border bg-white focus:outline-none ${
-                  pendingDeleteCat.wrong
+                  mathConfirm.wrong
                     ? 'border-[#D93829] ring-2 ring-[#D93829]/20'
                     : 'border-[#D8DCE0] focus:border-[#D93829]'
                 }`}
               />
             </div>
 
-            {pendingDeleteCat.wrong && (
+            {mathConfirm.wrong && (
               <p className="text-center text-[11.5px] font-medium text-[#D93829]">
                 {lang === 'bm' ? 'Jawapan salah, cuba lagi.' : 'Wrong answer, try again.'}
               </p>
@@ -1490,21 +1633,20 @@ export default function App() {
             <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => setPendingDeleteCat(null)}
+                onClick={() => setMathConfirm(null)}
                 className="h-9 px-3.5 rounded-xl border border-[#E4E6E8] bg-white text-[12.5px] font-medium text-[#4B5563] hover:text-[#14171A] cursor-pointer"
               >
-                {lang === 'bm' ? 'Cancel' : 'Cancel'}
+                Cancel
               </button>
               <button
                 type="submit"
                 disabled={
-                  pendingDeleteCat.answer.trim() === '' ||
-                  Number(pendingDeleteCat.answer.trim()) !==
-                    pendingDeleteCat.a + pendingDeleteCat.b
+                  mathConfirm.answer.trim() === '' ||
+                  Number(mathConfirm.answer.trim()) !== mathConfirm.a + mathConfirm.b
                 }
                 className="h-9 px-4 rounded-xl bg-[#D93829] hover:bg-[#B82C20] text-white text-[12.5px] font-semibold disabled:opacity-40 cursor-pointer transition-colors"
               >
-                {lang === 'bm' ? 'Confirm Delete' : 'Confirm Delete'}
+                {mathConfirm.confirmLabel}
               </button>
             </div>
           </form>
