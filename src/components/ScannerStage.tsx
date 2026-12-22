@@ -8,7 +8,7 @@ import {
   VolumeX,
   ScanLine,
   Play,
-  Pause,
+  Square,
   Timer,
   Hand,
   Zap,
@@ -1242,7 +1242,7 @@ export function ScannerStage({
           onClick={(e) => e.stopPropagation()}
           className="absolute bottom-3 right-3 z-20 flex flex-wrap items-center justify-end gap-2"
         >
-          <div className="inline-flex rounded-xl bg-black/70 backdrop-blur-md p-0.5 border border-white/15 text-[11.5px]">
+          <div className="inline-flex rounded-xl bg-[#1E3A8A]/90 backdrop-blur-md p-1 border border-[#60A5FA]/50 shadow-lg text-[11.5px] gap-0.5">
             {(
               [
                 ['auto', t.modeAutoTurn, Zap, t.tips.autoTurn],
@@ -1253,10 +1253,10 @@ export function ScannerStage({
               <Tip key={m} text={tipText}>
                 <button
                   onClick={() => onChangeTriggerMode(m)}
-                  className={`px-2.5 py-1.5 rounded-[10px] font-medium flex items-center gap-1 transition-all cursor-pointer ${
+                  className={`px-2.5 py-1.5 rounded-[9px] flex items-center gap-1 transition-all cursor-pointer ${
                     triggerMode === m
-                      ? 'bg-white text-[#14171A] shadow-xs'
-                      : 'text-white/80 hover:text-white'
+                      ? 'bg-[#2563EB] text-white font-semibold shadow-sm ring-1 ring-white/45'
+                      : 'text-blue-100/85 font-medium hover:text-white hover:bg-white/10'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -1315,8 +1315,8 @@ export function ScannerStage({
                 triggerMode === 'manual'
                   ? 'bg-[#D93829] hover:bg-[#B82C20] text-white'
                   : isContinuousRunning
-                    ? 'bg-[#14171A] hover:bg-[#2A2F35] text-white border border-white/20'
-                    : 'bg-[#2F855A] hover:bg-[#256D49] text-white'
+                    ? 'bg-[#DC2626] hover:bg-[#B91C1C] text-white ring-2 ring-[#FCA5A5]/45'
+                    : 'bg-[#16A34A] hover:bg-[#15803D] text-white'
               }`}
             >
               {triggerMode === 'manual' ? (
@@ -1326,7 +1326,7 @@ export function ScannerStage({
                 </>
               ) : isContinuousRunning ? (
                 <>
-                  <Pause className="w-4 h-4" />
+                  <Square className="w-3.5 h-3.5 fill-current" />
                   <span>{t.pauseAutoScan}</span>
                 </>
               ) : (

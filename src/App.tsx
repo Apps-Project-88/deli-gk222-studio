@@ -1363,7 +1363,7 @@ export default function App() {
           onChangeSaveSound={(id) => setSettings((s) => ({ ...s, saveSoundId: id }))}
           onChangeTriggerMode={(mode) => {
             setTriggerMode(mode);
-            setIsContinuousRunning(mode !== 'manual');
+            setIsContinuousRunning(false);
           }}
           onChangeTimerSec={(sec) => setSettings((s) => ({ ...s, timerIntervalSec: sec }))}
           onPrimaryAction={() => {
