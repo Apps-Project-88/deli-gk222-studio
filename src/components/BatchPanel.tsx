@@ -88,8 +88,11 @@ export function BatchPanel({
       data-tour="batch-panel"
       className="w-[340px] lg:w-[370px] shrink-0 bg-white border-l border-[#E4E6E8] flex flex-col overflow-hidden select-none"
     >
-      {/* Compact Scanned Queue Header (OCR + Active Category Status) */}
+      {/* Compact Scanned Queue Header (Scanned Documents + Active Category + OCR) */}
       <div className="p-3 border-b border-[#E4E6E8] space-y-2 bg-[#FAFBF9]">
+        <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6B7280]">
+          Scanned Documents
+        </div>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
             <span
