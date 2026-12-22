@@ -363,8 +363,8 @@ const EN: Strings = {
   connectGk222Btn: 'Connect GK222 Camera',
   tryDemoBtn: 'Try Demo Scanner Mat',
 
-  modeAutoTurn: 'Auto-Turn',
-  modeManual: 'Manual',
+  modeAutoTurn: 'Auto-Continuous Scan',
+  modeManual: 'Manual Mode',
   modeTimer: 'Timer',
   captureIdBack: 'Capture ID Back',
   scanPageSpace: 'Scan Page (Space)',
@@ -670,8 +670,8 @@ const BM: Strings = {
   connectGk222Btn: 'Connect GK222 Camera',
   tryDemoBtn: 'Cuba Demo Scanner Mat',
 
-  modeAutoTurn: 'Auto-Turn',
-  modeManual: 'Manual',
+  modeAutoTurn: 'Auto-Continuous Scan',
+  modeManual: 'Manual Mode',
   modeTimer: 'Timer',
   captureIdBack: 'Scan ID Belakang',
   scanPageSpace: 'Scan Page (Space)',
