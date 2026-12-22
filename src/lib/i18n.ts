@@ -365,7 +365,7 @@ const EN: Strings = {
 
   modeAutoTurn: 'Auto-Continuous Scan',
   modeManual: 'Manual Mode',
-  modeTimer: 'Timer',
+  modeTimer: 'Interval Timer',
   captureIdBack: 'Capture ID Back',
   scanPageSpace: 'Scan Page (Space)',
   pauseAutoScan: 'Pause Auto-Scan',
@@ -382,7 +382,7 @@ const EN: Strings = {
   filterBw: 'Filter: B&W Copy',
   filterGray: 'Filter: Grayscale',
   filterOriginal: 'Filter: Original Color',
-  sizePrefix: 'Size',
+  sizePrefix: 'File Size',
 
   presetAuto: 'Auto',
   presetBright: 'Bright Room',
@@ -672,7 +672,7 @@ const BM: Strings = {
 
   modeAutoTurn: 'Auto-Continuous Scan',
   modeManual: 'Manual Mode',
-  modeTimer: 'Timer',
+  modeTimer: 'Interval Timer',
   captureIdBack: 'Scan ID Belakang',
   scanPageSpace: 'Scan Page (Space)',
   pauseAutoScan: 'Pause Auto-Scan',
@@ -689,7 +689,7 @@ const BM: Strings = {
   filterBw: 'Filter: B&W Copy',
   filterGray: 'Filter: Grayscale',
   filterOriginal: 'Filter: Original Color',
-  sizePrefix: 'Saiz',
+  sizePrefix: 'File Size',
 
   presetAuto: 'Auto',
   presetBright: 'Bilik Terang',
