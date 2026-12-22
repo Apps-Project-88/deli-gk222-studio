@@ -240,11 +240,14 @@ export function ScannerStage({
     <div className="flex-1 min-w-0 flex flex-col bg-[#F7F7F5] p-3 gap-2.5 overflow-hidden">
       {/* Top Bar: Scan Modes/Filter/Size (Row 1), Categories (Row 2), PDF Filename (Row 3) */}
       <div className="bg-white rounded-2xl border border-[#E4E6E8] px-3 py-2 shadow-2xs space-y-1.5 select-none">
-        {/* Row 1: Scan Modes, Enhancement Filter, and Smart File Size Preset */}
+        {/* Row 1: Document Type (Scan Modes), Enhancement Filter, and Smart File Size Preset */}
         <div
           className="flex flex-wrap items-center gap-2 pb-1.5 border-b border-[#EFEFEF]"
           data-tour="size-filter"
         >
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] mr-0.5 shrink-0">
+            Document Type
+          </span>
           {/* Special Scan Modes — always show icon + name */}
           <div className="inline-flex rounded-xl bg-[#F2F3F4] p-0.5 border border-[#E4E6E8] text-[11px]">
             {(
