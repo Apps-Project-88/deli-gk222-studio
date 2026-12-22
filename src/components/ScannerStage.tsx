@@ -638,23 +638,6 @@ export function ScannerStage({
 
           {/* Top-Right HUD: Camera & Light Controls Bar (popovers & tooltips open downward) */}
           <div className="pointer-events-auto relative flex flex-wrap items-center justify-end gap-1.5">
-          {/* Quick Hardware LED ON / OFF Toggle */}
-          <Tip text={t.tips.ledToggle} placement="bottom">
-            <button
-              onClick={() =>
-                onToggleHardwareLed(!lighting.hardwareLedOn, lighting.hardwareLedOn ? 0 : (lighting.hardwareLedLevel || 2))
-              }
-              className={`h-8 px-2.5 rounded-lg border backdrop-blur-md flex items-center gap-1.5 text-[11.5px] font-semibold cursor-pointer transition-colors ${
-                lighting.hardwareLedOn
-                  ? 'bg-[#D97706]/90 border-[#FCD34D]/70 text-white shadow-xs'
-                  : 'bg-black/70 hover:bg-black/85 border-white/15 text-white/75'
-              }`}
-            >
-              <Flashlight className="w-3.5 h-3.5" />
-              <span>{lighting.hardwareLedOn ? t.ledOn : t.ledOff}</span>
-            </button>
-          </Tip>
-
           {/* Dedicated Light & Exposure Control Button */}
           <Tip text={t.tips.lightPanel} placement="bottom">
             <button
